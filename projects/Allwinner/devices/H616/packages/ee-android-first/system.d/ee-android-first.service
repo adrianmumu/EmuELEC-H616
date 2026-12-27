@@ -1,0 +1,14 @@
+[Unit]
+Description=Make the next power-on boot Android (disable microSD boot0)
+DefaultDependencies=no
+After=local-fs.target
+Before=emuelec.target emulationstation.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ee-android-first disarm
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target
