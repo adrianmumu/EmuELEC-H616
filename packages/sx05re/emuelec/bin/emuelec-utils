@@ -108,6 +108,10 @@ function setauddev() {
 #set audio device out according to emuelec.conf
     AUDIO_DEVICE="${1}"
     [ -z "${AUDIO_DEVICE}" ] && AUDIO_DEVICE="$(get_ee_setting ee_audio_device)"
+    if [ "${EE_DEVICE}" == "H616" ]; then
+        h616_set_asound "${AUDIO_DEVICE}"
+        return
+    fi
     [[ "${AUDIO_DEVICE}" = "auto" || -z "${AUDIO_DEVICE}" ]] && AUDIO_DEVICE="0,0"
     sed -i "s|pcm \"hw:.*|pcm \"hw:${AUDIO_DEVICE}\"|" /storage/.config/asound.conf
 }
@@ -317,6 +321,12 @@ function resolutions() {
 # Returns a list of supported resolutions depending on device
 	RESOLUTIONS=()
 
+  # The mode can't be changed from here on KMS (see setres.sh), so only show the current one
+  if [ "${EE_DEVICE}" == "H616" ]; then
+    get_resolution | tr ' ' 'x'
+    return
+  fi
+
   if [ -f "/storage/LEGACY_RESOLUTIONS" ]; then
     # N2 supported resolutions source : https://wiki.odroid.com/odroid-n2/application_note/software/set_display_mode
     N2_SUPPORTED_RESOLUTIONS="480x320p60hz 640x480p60hz 720x480p60hz 720x576p50hz 800x480p60hz 1024x600p60hz 1024x768p60hz 1280x1024p60hz 1280x720p50hz 1280x720p60hz 1280x800p60hz 1360x768p60hz 1440x900p60hz 1600x1200p60hz 1600x900p60hz 1680x1050p60hz 1920x1080p24hz 1920x1080p30hz 1920x1080p50hz 1920x1080p60hz 1920x1200p60hz 2560x1080p60hz 2560x1440p60hz 2560x1600p60hz 3440x1440p60hz 3840x2160p24hz 3840x2160p25hz 3840x2160p30hz 3840x2160p50hz 3840x2160p60hz"
@@ -462,6 +472,10 @@ function createMultidisc() {
 
 function blank_buffer() {
 # Clears screen buffer
+  # On H616 there is only one framebuffer: without this check dd would create a
+  # regular /dev/fb1 and fill the RAM backing /dev. KMS clients clear their own buffers.
+  [ "${EE_DEVICE}" == "H616" ] && return
+
   # Blank the buffer.
   dd if=/dev/zero of=/dev/fb0 bs=256K conv=sync,noerror,notrunc > /dev/null 2>&1
   dd if=/dev/zero of=/dev/fb1 bs=256K conv=sync,noerror,notrunc > /dev/null 2>&1
@@ -484,7 +498,7 @@ function init_app_video() {
 		return
 	fi
 
-	echo "$(cat /sys/class/display/mode)" > /tmp/EE_LASTVIDEO
+	echo "$(cat /sys/class/display/mode 2>/dev/null)" > /tmp/EE_LASTVIDEO
 	local VIDEO_EMU=$(get_ee_setting nativevideo "${PLATFORM}" "${BASEROMNAME}")
 	[[ -z "$VIDEO_EMU" ]] && VIDEO_EMU=$(cat /tmp/EE_LASTVIDEO)
 

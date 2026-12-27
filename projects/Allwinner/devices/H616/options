@@ -50,6 +50,8 @@
     ADDITIONAL_PACKAGES="dt-overlays ee-android-first"
 
     ADDON_PROJECT="ARMv8"
-    EXTRA_CMDLINE="console=ttyS0,115200 console=tty0"
+  # video=: 1080p60 on every connector, so a 4K TV does not make the GPU draw 3840x2160.
+  # With a display that has no 1080p, edit it in extlinux/extlinux.conf on the FAT partition.
+    EXTRA_CMDLINE="console=ttyS0,115200 console=tty0 video=1920x1080@60"
     DEBUG_TTY="/dev/ttyS0"
     SQUASHFS_COMPRESSION="zstd"

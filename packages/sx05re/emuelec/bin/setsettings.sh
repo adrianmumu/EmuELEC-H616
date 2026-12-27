@@ -661,6 +661,8 @@ get_setting "retroarch.menu_driver"
 if [ "${EES}" == "false" ] || [ "${EES}" == "auto" ] || [ "${EES}" == "none" ] || [ "${EES}" == "0" ]; then
     if [ "${EE_DEVICE}" == "OdroidGoAdvance" ] || [ "${EE_DEVICE}" == "GameForce" ]; then
         EES="xmb"
+    elif [ "${EE_DEVICE}" == "H616" ]; then
+        EES="rgui"
     else
         EES="ozone"
     fi

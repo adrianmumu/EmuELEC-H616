@@ -28,9 +28,14 @@ else
 PKG_CMAKE_OPTS_TARGET+=" -DARMV7=ON"
 fi
 
+if [ "${DEVICE}" == "H616" ]; then
+# "FBDEV" is EGL without X11: SDL2 still opens the window on KMS/DRM
+PKG_DEPENDS_TARGET+=" ${OPENGLES} libdrm"
+fi
+
 
 pre_configure_target() {
-if [ "${DEVICE}" == "OdroidGoAdvance" ] || [ "${DEVICE}" == "GameForce" ]; then
+if [ "${DEVICE}" == "OdroidGoAdvance" ] || [ "${DEVICE}" == "GameForce" ] || [ "${DEVICE}" == "H616" ]; then
 	sed -i "s|include_directories(/usr/include/drm)|include_directories(${SYSROOT_PREFIX}/usr/include/drm)|" ${PKG_BUILD}/CMakeLists.txt
 fi
 }
@@ -51,6 +56,15 @@ makeinstall_target() {
     cp -r `find . -name "assets" | xargs echo` ${INSTALL}/usr/config/ppsspp/
     
     cp -rf ${PKG_DIR}/config/* ${INSTALL}/usr/config/ppsspp/
+
+if [ "${DEVICE}" == "H616" ]; then
+    # Native 1x, no texture replacement, default PSP clock, one worker thread per core
+    sed -i -e "s/^InternalResolution = .*/InternalResolution = 1/" \
+           -e "s/^ReplaceTextures = .*/ReplaceTextures = False/" \
+           -e "s/^CPUSpeed = .*/CPUSpeed = 0/" \
+           -e "s/^NumWorkerThreads = .*/NumWorkerThreads = 4/" \
+           ${INSTALL}/usr/config/ppsspp/PSP/SYSTEM/*ppsspp.ini
+fi
     
     rm ${INSTALL}/usr/config/ppsspp/assets/gamecontrollerdb.txt
     ln -sf /storage/.config/SDL-GameControllerDB/gamecontrollerdb.txt ${INSTALL}/usr/config/ppsspp/assets/gamecontrollerdb.txt

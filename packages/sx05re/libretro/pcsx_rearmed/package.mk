@@ -24,7 +24,7 @@ if [ "${ARCH}" == "arm" ]; then
 		make -f Makefile.libretro GIT_VERSION=${PKG_VERSION} platform=rpi4
 	fi
 else
-	if [ "${DEVICE}" == "Amlogic-old" ]; then
+	if [ "${DEVICE}" == "Amlogic-old" ] || [ "${DEVICE}" == "H616" ]; then
 		make -f Makefile.libretro GIT_VERSION=${PKG_VERSION} platform=h5
 	elif [ "${DEVICE}" == "OdroidGoAdvance" ] || [ "${DEVICE}" == "Gameforce" ]; then
 		sed -i "s|cortex-a53|cortex-a35|g" Makefile.libretro

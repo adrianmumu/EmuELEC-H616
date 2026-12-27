@@ -34,6 +34,9 @@ elif [ "${EE_DEVICE}" == "Amlogic-no" ]; then
     if [ "${AUDIO_DEVICE_NO,,}" = "auto" ] || [ -z "${AUDIO_DEVICE_NO}" ]; then
     set_ee_setting "ee_audio_device" "0,2"
     fi
+elif [ "${EE_DEVICE}" == "H616" ]; then
+    emuelec-utils setauddev
+    normperf
 fi
 
 HOSTNAME=$(get_ee_setting system.hostname)

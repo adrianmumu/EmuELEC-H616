@@ -15,6 +15,9 @@
 # Source predefined functions and variables
 . /etc/profile
 
+# KMS: every program sets its own mode, there is no Amlogic display node to write to
+[ "${EE_DEVICE}" == "H616" ] && exit 0
+
 FILE_MODE="/sys/class/display/mode"
 PLATFORM=""
 

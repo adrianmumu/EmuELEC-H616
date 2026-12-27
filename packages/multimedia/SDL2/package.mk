@@ -79,6 +79,12 @@ case "${DEVICE}" in
       }
     fi
   ;;
+  'H616')
+    # KMS/DRM + GBM from Mesa (panfrost), no vendor blobs and no RGA
+    PKG_PATCH_DIRS="H616"
+    PKG_CMAKE_OPTS_TARGET+=" -DSDL_KMSDRM=ON"
+    PKG_DEPENDS_TARGET+=" libdrm"
+  ;;
 esac
 
 

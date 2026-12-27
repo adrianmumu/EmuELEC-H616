@@ -36,6 +36,10 @@ PKG_DEPENDS_TARGET+=" libdrm librga"
 PKG_PATCH_DIRS="OdroidGoAdvance"
 fi
 
+if [ "${DEVICE}" == "H616" ]; then
+PKG_DEPENDS_TARGET+=" libdrm"
+fi
+
 # Pulseaudio Support
   if [ "${PULSEAUDIO_SUPPORT}" = yes ]; then
     PKG_DEPENDS_TARGET+=" pulseaudio"
@@ -67,6 +71,13 @@ if [ "${DEVICE}" == "OdroidGoAdvance" ] || [ "${DEVICE}" == "GameForce" ] || [ "
 PKG_CONFIGURE_OPTS_TARGET+=" --enable-opengles3 \
                            --enable-opengles3_2 \
                            --enable-kms \
+                           --disable-mali_fbdev"
+elif [ "${DEVICE}" == "H616" ]; then
+# Mesa panfrost: GLES 3.1 at most on Mali-G31, no Vulkan
+PKG_CONFIGURE_OPTS_TARGET+=" --enable-opengles3 \
+                           --enable-opengles3_1 \
+                           --enable-kms \
+                           --disable-vulkan \
                            --disable-mali_fbdev"
 else
 PKG_CONFIGURE_OPTS_TARGET+=" --disable-kms \
@@ -213,6 +224,17 @@ if [ "${DEVICE}" == "OdroidGoAdvance" ] || [ "${DEVICE}" == "GameForce" ]; then
     echo "rgui_aspect_ratio = 6" >> ${INSTALL}/etc/retroarch.cfg
     echo "rgui_inline_thumbnails = true" >> ${INSTALL}/etc/retroarch.cfg
     echo "input_max_users = 1" >> ${INSTALL}/etc/retroarch.cfg
+fi
+
+if [ "${DEVICE}" == "H616" ]; then
+    # Performance defaults for Cortex-A53 + Mali-G31. Threaded video, nearest filtering
+    # and alsathread are already set above; video_fullscreen_x/y are set at run time.
+    sed -i -e "s/^menu_driver = .*/menu_driver = \"rgui\"/" ${INSTALL}/etc/retroarch.cfg
+    echo "video_driver = \"gl\"" >> ${INSTALL}/etc/retroarch.cfg
+    echo "audio_latency = \"64\"" >> ${INSTALL}/etc/retroarch.cfg
+    echo "video_shader_enable = \"false\"" >> ${INSTALL}/etc/retroarch.cfg
+    echo "rewind_enable = \"false\"" >> ${INSTALL}/etc/retroarch.cfg
+    echo "run_ahead_enabled = \"false\"" >> ${INSTALL}/etc/retroarch.cfg
 fi
 
   mkdir -p ${INSTALL}/usr/config/retroarch/

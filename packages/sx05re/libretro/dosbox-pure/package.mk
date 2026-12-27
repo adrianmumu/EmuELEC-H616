@@ -14,7 +14,7 @@ PKG_BUILD_FLAGS="+lto"
 
 pre_configure_target() {
 
-if [ "${DEVICE}" == "Amlogic-old" ]; then
+if [ "${DEVICE}" == "Amlogic-old" ] || [ "${DEVICE}" == "H616" ]; then
 	PKG_MAKE_OPTS_TARGET=" platform=emuelec"
 elif [ "${DEVICE}" == "Amlogic-ng" ] || [ "${DEVICE}" == "Amlogic-no" ] || ["${DEVICE}" == "Amlogic-ogu" ]; then
 	PKG_MAKE_OPTS_TARGET=" platform=emuelec-ng"

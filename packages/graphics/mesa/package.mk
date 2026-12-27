@@ -3,7 +3,7 @@
 # Copyright (C) 2018-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="mesa"
-if [ "${DEVICE}" = "RPi5" ]; then
+if [ "${DEVICE}" = "RPi5" ] || [ "${DEVICE}" = "H616" ]; then
   PKG_VERSION="23.2.1"
   PKG_SHA256="64de0616fc2d801f929ab1ac2a4f16b3e2783c4309a724c8a259b20df8bbc1cc"
 else
@@ -35,7 +35,7 @@ PKG_MESON_OPTS_TARGET="-Dgallium-drivers=${GALLIUM_DRIVERS// /,} \
                        -Dselinux=false \
                        -Dosmesa=false"
 
-if [ "${DEVICE}" = "RPi5" ]; then
+if [ "${DEVICE}" = "RPi5" ] || [ "${DEVICE}" = "H616" ]; then
   PKG_MESON_OPTS_TARGET+=" -Ddraw-use-llvm=false"
 else
   PKG_MESON_OPTS_TARGET+=" -Ddri-drivers="
@@ -104,4 +104,19 @@ if [ "${VULKAN_SUPPORT}" = "yes" ]; then
   PKG_MESON_OPTS_TARGET+=" -Dvulkan-drivers=${VULKAN_DRIVERS_MESA// /,}"
 else
   PKG_MESON_OPTS_TARGET+=" -Dvulkan-drivers="
+fi
+
+if [ "${DEVICE}" = "H616" ]; then
+  # Some ports link GLESv1_CM, which the vendor blobs of the other devices provide
+  PKG_MESON_OPTS_TARGET="${PKG_MESON_OPTS_TARGET/-Dgles1=disabled/-Dgles1=enabled}"
+
+  post_makeinstall_target() {
+    # EmuELEC packages expect the header/library layout of the vendor blobs:
+    # - there is no X11, but <EGL/eglplatform.h> includes X11/Xlib.h unless EGL_NO_X11 is set
+    sed -e '0,/^#define __eglplatform_h_/s//#define __eglplatform_h_\n\n#ifndef EGL_NO_X11\n#define EGL_NO_X11\n#endif/' \
+        -i ${SYSROOT_PREFIX}/usr/include/EGL/eglplatform.h
+    grep -q "define EGL_NO_X11" ${SYSROOT_PREFIX}/usr/include/EGL/eglplatform.h
+    # - some cores link with -lGLESv3. Build time only: the SONAME is still libGLESv2.so.2
+    ln -sf libGLESv2.so ${SYSROOT_PREFIX}/usr/lib/libGLESv3.so
+  }
 fi

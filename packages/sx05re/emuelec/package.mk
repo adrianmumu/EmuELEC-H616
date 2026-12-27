@@ -52,6 +52,20 @@ if [ "${ARCH}" == "aarch64" ]; then
                         lib32-box86
                         lib32-libusb"
 
+  if [ "${DEVICE}" == "H616" ]; then
+    # No 32-bit Mesa in the tree, so no lib32-* packages: use the 64-bit pcsx_rearmed.
+    # duckstation and same_cdi (MAME based) are too heavy for its Cortex-A53.
+    # Keep in sync with emuelec-emulationstation/h616_es_systems.py
+    H616_DEPENDS=""
+    for dep in ${PKG_DEPENDS_TARGET}; do
+      case "${dep}" in
+        lib32-*|emuelec-32bit-info|duckstation|same_cdi) ;;
+        *) H616_DEPENDS+=" ${dep}" ;;
+      esac
+    done
+    PKG_DEPENDS_TARGET="${H616_DEPENDS# } pcsx_rearmed"
+  fi
+
   if [ "${DEVICE}" == "Amlogic-ng" ] || [ "${DEVICE}" == "Amlogic-no" ] || [ "${DEVICE}" == "RK356x" ] || [ "${DEVICE}" == "OdroidM1" ]; then
     PKG_DEPENDS_TARGET+=" dolphinSA"
   fi
@@ -103,6 +117,13 @@ makeinstall_target() {
 
 
   echo "${DEVICE}" > ${INSTALL}/ee_arch
+
+  if [ "${DEVICE}" == "H616" ]; then
+    # Runtime functions and defaults for this SoC
+    mkdir -p ${INSTALL}/usr/lib/emuelec
+    cp ${PKG_DIR}/devices/H616/{h616.conf,asound.conf-h616} ${INSTALL}/usr/lib/emuelec
+    cat ${PKG_DIR}/devices/H616/retroarch-core-options.cfg >> ${INSTALL}/usr/config/retroarch/retroarch-core-options.cfg
+  fi
   
   mkdir -p ${INSTALL}/usr/share/retroarch-overlays
   cp -r ${PKG_DIR}/overlay/* ${INSTALL}/usr/share/retroarch-overlays

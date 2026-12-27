@@ -20,7 +20,7 @@ if [[ ${DEVICE} == "OdroidGoAdvance"  ]] || [[ ${DEVICE} == "GameForce"  ]]; the
 	PKG_PATCH_DIRS="Rockchip/HH"
 fi
 
-if [[ ${DEVICE} == "OdroidM1"  ]] || [[ ${DEVICE} == "RK356x"  ]]; then 
+if [[ ${DEVICE} == "OdroidM1"  ]] || [[ ${DEVICE} == "RK356x"  ]] || [[ ${DEVICE} == "H616"  ]]; then 
 	PKG_PATCH_DIRS="Rockchip"
 fi
 
@@ -140,6 +140,11 @@ else
 	# set parallel_n64_32b as default for handhelds
 	sed -i "s|<core default=\"true\">mupen64plus_next</core>|<core>mupen64plus_next</core>|g" ${CORESFILE}
 	sed -i "s|<core>parallel_n64_32b</core>|<core default=\"true\">parallel_n64_32b</core>|g" ${CORESFILE}
+fi
+
+if [[ "${DEVICE}" == "H616" ]]; then
+	# Drops what is not built for H616 and picks the default emulators for its CPU/GPU
+	python3 ${PKG_DIR}/h616_es_systems.py ${CORESFILE}
 fi
 
 }

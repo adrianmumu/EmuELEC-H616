@@ -39,6 +39,9 @@ else
 		PKG_MAKE_OPTS_TARGET+=" platform=emuelec BOARD=NGRK"
 	elif [ "${DEVICE}" = "OdroidGoAdvance" ] || [ "${DEVICE}" == "GameForce" ]; then
 		PKG_MAKE_OPTS_TARGET+=" platform=emuelec BOARD=NGHH"
+	elif [ "${DEVICE}" == "H616" ]; then
+		# aarch64 dynarec, GLES3 and -mcpu=cortex-a53
+		PKG_MAKE_OPTS_TARGET+=" platform=emuelec BOARD=NGRK"
 	else
 		PKG_MAKE_OPTS_TARGET+=" platform=odroid64 BOARD=N2"
 	fi

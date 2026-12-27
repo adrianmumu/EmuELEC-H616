@@ -477,6 +477,11 @@ else # Retrorun was selected
 
 fi # end Libretro/retrorun or standalone emu logic
 
+if [ "${EE_DEVICE}" == "H616" ]; then
+    # Also for the standalone emulators, undone when the game ends
+    h616_game_start "$(get_ee_setting "maxperf" "${PLATFORM}" "${BASEROMNAME}")"
+fi
+
 if [ "${USELOG}" == "1" ]; then # No need to do all this if log is disabled
     # Clear the log file
     echo "EmuELEC Run Log" > ${EMUELECLOG}
@@ -520,6 +525,8 @@ fi
         reset > /dev/console < /dev/null 2>&1
 
 # END loading
+
+[ "${EE_DEVICE}" == "H616" ] && normperf
 
 emuelec-utils end_app_video "${PLATFORM}" "${ROMNAME}"
 
