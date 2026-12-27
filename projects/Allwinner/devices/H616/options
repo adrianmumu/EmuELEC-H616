@@ -43,7 +43,7 @@
     KODIPLAYER_DRIVER="$OPENGLES"
 
   # No Amlogic out-of-tree drivers on this SoC
-    ADDITIONAL_DRIVERS=""
+    ADDITIONAL_DRIVERS="seekwave-swt6621s"
     FIRMWARE="misc-firmware wlan-firmware brcmfmac_sdio-firmware"
 
   # H616 extras: always boot Android unless armed from Android
