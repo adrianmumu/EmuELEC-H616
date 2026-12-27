@@ -85,7 +85,9 @@ if scripts/unpack seekwave-swt6621s >"$OUT/unpack-seekwave.log" 2>&1; then
   ls "$SW" | sed 's/^/    /' | tee -a "$REPORT"
   [ -f "$SW/README.md" ] && cp "$SW/README.md" "$OUT/seekwave-README.md"
   chmod 755 "$SW/src/cc-wrapper.sh" 2>/dev/null
-  if make -C "$KSRC" M="$SW/src" $X CC="$SW/src/cc-wrapper.sh" -j"$(nproc)" modules >"$OUT/seekwave-build.log" 2>&1; then
+  # only modules_prepare was run (no vmlinux/Module.symvers): unresolved
+  # kernel symbols at modpost are expected here, compile errors are not
+  if make -C "$KSRC" M="$SW/src" $X CC="$SW/src/cc-wrapper.sh" KBUILD_MODPOST_WARN=1 -j"$(nproc)" modules >"$OUT/seekwave-build.log" 2>&1; then
     log "OK: seekwave modules:"; find "$SW/src" -name '*.ko' | sed "s|$SW/||;s/^/    /" | tee -a "$REPORT"
   else
     log "FAIL: seekwave modules (see seekwave-build.log)"; grep -E "error|Error" "$OUT/seekwave-build.log" | head -40 | tee -a "$REPORT"; fatal=1

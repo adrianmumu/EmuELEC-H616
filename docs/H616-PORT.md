@@ -61,7 +61,14 @@ Chip de la caja (leído en Android): **SV6160** (`persist.log.tag.module_info = 
 
 Firmware en la caja (`/vendor/etc/firmware`): `SWT6621_{IRAM,DRAM}_SDIO.bin`, `EXEC_KERNEL_IMAGE.bin`/`wcnmodem.bin`, `OS_ROM.bin`, calibraciones `EA6521Q*`/`EA6621Q*_SEEKWAVE_R00005.{bin,ini}`.
 
-Pendiente: compilar contra el kernel 7.4 y probar en la caja.
+Ajustes del paquete para esta caja (no probados en la caja):
+
+- `patches/0001`: Linux 7.4 cambió las funciones de claves de `cfg80211` (`enum nl80211_key_type` en vez de `bool pairwise`).
+- `patches/0002`: el SV6160 de la caja se anuncia como SDIO `0000:0000`, así que se activa la entrada `(0, 0)` que el código del fabricante trae comentada.
+- Carga retrasada: `seekwave-load.timer` carga `skw_sdio_lite`, `swt6621s_wifi` y `skwbt` 20 s después del arranque, con la autocarga de udev bloqueada (`modprobe.d`). El autor del driver comprobó que cargarlo en el primer segundo bloquea el chip.
+- **Firmware del SV6160**: el driver pide `SWT6621_IRAM_SDIO.bin` y `SWT6621_DRAM_SDIO.bin` (los de la caja, no los `SWT6621S_*` del paquete). Al ser firmware propietario de Seekwave, **no está en el repositorio**: se copia de `/vendor/etc/firmware` de la caja (solo lectura) a la carpeta `seekwave-firmware` de la partición FAT de la microSD. `seekwave-load` lo enlaza antes de cargar los módulos (también acepta `/storage/.config/firmware/seekwave`).
+
+Pendiente: probar en la caja Wi-Fi y emparejado de un mando Bluetooth.
 
 ## Parámetros de DRAM (resuelto)
 

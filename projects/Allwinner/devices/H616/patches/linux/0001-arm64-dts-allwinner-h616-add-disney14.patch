@@ -16,7 +16,7 @@ diff -Nur a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinn
 diff -Nur a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts b/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts
 --- a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts	1970-01-01 00:00:00.000000000 +0000
 +++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts	2026-12-27 00:00:00.000000000 +0000
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,333 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * "DISNEY 14" Android TV box, board athena-p7, Allwinner H616 (sun50iw9p1).
@@ -287,6 +287,10 @@ diff -Nur a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts b/arch/arm64/
 +	axp1530: pmic@36 {
 +		compatible = "x-powers,axp313a";
 +		reg = <0x36>;
++		/* required by the binding; no IRQ line is wired (vendor DT lists
++		 * none) and axp20x runs without one */
++		#interrupt-cells = <1>;
++		interrupt-controller;
 +
 +		regulators {
 +			reg_dcdc1: dcdc1 {

@@ -268,6 +268,10 @@
 	axp1530: pmic@36 {
 		compatible = "x-powers,axp313a";
 		reg = <0x36>;
+		/* required by the binding; no IRQ line is wired (vendor DT lists
+		 * none) and axp20x runs without one */
+		#interrupt-cells = <1>;
+		interrupt-controller;
 
 		regulators {
 			reg_dcdc1: dcdc1 {
