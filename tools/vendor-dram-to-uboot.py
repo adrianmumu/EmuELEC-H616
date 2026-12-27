@@ -73,7 +73,7 @@ def find_dram_node(nodes):
     hits = [n for n in nodes if "dram_clk" in n[1] and "dram_type" in n[1]]
     if not hits:
         raise SystemExit("no node with dram_clk/dram_type in this DT; "
-                         "dump boot0 instead (see docs/DEVICE-TREE.md)")
+                         "dump boot0 instead (see docs/H616-PORT.md)")
     if len(hits) > 1:
         sys.stderr.write("note: several DRAM nodes, using %s\n" % hits[0][0])
     return hits[0]

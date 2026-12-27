@@ -43,7 +43,7 @@ post_patch() {
       echo "Generate them from the box's own vendor device tree (read-only, over ADB):"
       echo "  adb pull /sys/firmware/fdt vendor.dtb"
       echo "  tools/vendor-dram-to-uboot.py vendor.dtb > ${brd}/dram.config"
-      echo "See docs/DEVICE-TREE.md. Refusing to build a SPL with guessed DRAM settings."
+      echo "See docs/H616-PORT.md. Refusing to build a SPL with guessed DRAM settings."
       die
     fi
     cp ${brd}/disney14_h616_defconfig ${PKG_BUILD}/configs/

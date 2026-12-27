@@ -21,7 +21,7 @@ diff -Nur a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts b/arch/arm64/
 +/*
 + * "DISNEY 14" Android TV box, board athena-p7, Allwinner H616 (sun50iw9p1).
 + *
-+ * Provenance of every enabled block (see docs/DEVICE-TREE.md):
++ * Provenance of every enabled block (see docs/H616-PORT.md):
 + *  - SoC / package level (identical on every H616): UART0 on PH0/PH1, SD
 + *    controller mmc0 on PF0..PF5, USB 0..3, IR receiver, display engine +
 + *    HDMI, audio hub + HDMI audio, GPU, EMAC1 + in-package AC200/AC300 EPHY
