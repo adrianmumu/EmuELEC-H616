@@ -151,6 +151,20 @@ devices = \
         'crust_config' : 'tanix_tx6_defconfig'
       },
     },
+    'H616': {
+      'disney14': {
+        'dtb': 'sun50i-h616-disney14.dtb',
+        'config': 'disney14_h616_defconfig',
+      },
+      'orangepi-zero2': {
+        'dtb': 'sun50i-h616-orangepi-zero2.dtb',
+        'config': 'orangepi_zero2_defconfig',
+      },
+      'x96-mate': {
+        'dtb': 'sun50i-h616-x96-mate.dtb',
+        'config': 'x96_mate_defconfig',
+      },
+    },
     'R40' : {
       'bananapi-m2u' : {
         'dtb' : 'sun8i-r40-bananapi-m2-ultra.dtb',

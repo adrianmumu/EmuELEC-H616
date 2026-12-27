@@ -22,6 +22,13 @@ case "${LINUX}" in
     PKG_SOURCE_NAME="linux-${LINUX}-${PKG_VERSION}.tar.gz"
     PKG_PATCH_DIRS="default"
     ;;
+  allwinner-h616)
+    # H616 port: mainline 7.4, same base as LibreELEC master's Allwinner/H616
+    PKG_VERSION="7.4"
+    PKG_SHA256="59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6"
+    PKG_URL="https://www.kernel.org/pub/linux/kernel/v${PKG_VERSION/.*/}.x/${PKG_NAME}-${PKG_VERSION}.tar.xz"
+    PKG_PATCH_DIRS="allwinner-h616"
+    ;;
   raspberrypi)
     PKG_VERSION="db53b52e7a54b6eed59dbbfb6f4b19ac6ed4edb3" # 6.1.72
     PKG_SHA256="7211cd729ac63e005b1c81a20aac0c1b0cc4ba3a483b799705ad691f6074e720"

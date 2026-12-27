@@ -1,0 +1,55 @@
+################################################################################
+# Allwinner H616 (sun50iw9) - EmuELEC 4.8 port
+# Base: LibreELEC master projects/Allwinner/devices/H616 (kernel 7.4, U-Boot
+# 2026.10, TF-A 2.15.0), userspace: EmuELEC 4.8 on Mesa Panfrost (Mali-G31).
+################################################################################
+
+    case $TARGET_ARCH in
+      aarch64)
+        TARGET_KERNEL_ARCH="arm64"
+        TARGET_PATCH_ARCH="aarch64"
+        TARGET_CPU="cortex-a53"
+        TARGET_CPU_FLAGS="+crc+crypto"
+        TARGET_FEATURES="64bit"
+        ;;
+      arm)
+        TARGET_KERNEL_ARCH="arm64"
+        TARGET_PATCH_ARCH="aarch64"
+        TARGET_FLOAT="hard"
+        TARGET_CPU="cortex-a53"
+        TARGET_CPU_FLAGS="+crc"
+        TARGET_FPU="crypto-neon-fp-armv8"
+        TARGET_FEATURES="32bit"
+        ;;
+    esac
+
+  # Kernel: mainline 7.4 + LibreELEC Allwinner patch stack (DE33/HDMI, audio hub)
+    LINUX="allwinner-h616"
+    KERNEL_TARGET="Image"
+    KERNEL_MAKE_EXTRACMD="dtbs"
+
+  # Bootloader: U-Boot SPL+proper with TF-A BL31, written at 8 KiB on the SD
+    UBOOT_FIRMWARE="atf"
+    ATF_PLATFORM="sun50i_h616"
+    UBOOT_SYSTEM="${UBOOT_SYSTEM:-disney14}"
+
+  # Graphics: Mesa (panfrost = Mali-G31 Bifrost, lima kept for other sunxi)
+    OPENGLES="mesa"
+    OPENGL="no"
+    VULKAN="no"
+    DISPLAYSERVER="no"
+    WINDOWMANAGER="none"
+    GRAPHIC_DRIVERS="panfrost"
+    KODIPLAYER_DRIVER="$OPENGLES"
+
+  # No Amlogic out-of-tree drivers on this SoC
+    ADDITIONAL_DRIVERS=""
+    FIRMWARE="misc-firmware wlan-firmware brcmfmac_sdio-firmware"
+
+  # H616 extras: always boot Android unless armed from Android
+    ADDITIONAL_PACKAGES="dt-overlays ee-android-first"
+
+    ADDON_PROJECT="ARMv8"
+    EXTRA_CMDLINE="console=ttyS0,115200 console=tty0"
+    DEBUG_TTY="/dev/ttyS0"
+    SQUASHFS_COMPRESSION="zstd"

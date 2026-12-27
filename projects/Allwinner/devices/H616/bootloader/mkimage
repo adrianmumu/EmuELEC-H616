@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0
+# H616: write U-Boot to 8 KiB and, unless EE_ANDROID_FIRST=no, ship the card
+# "disarmed" (boot0 magic eGON.EE0) so the box keeps booting Android until the
+# Android side runs arm-emuelec.sh. Sourced by scripts/mkimage.
+
+UBOOT_BIN="${RELEASE_DIR}/3rdparty/bootloader/u-boot-sunxi-with-spl.bin"
+if [ ! -f "${UBOOT_BIN}" ]; then
+  echo "image: ${UBOOT_BIN##*/} missing, refusing to build an unbootable H616 image"
+  show_error
+fi
+
+echo "Writing U-Boot to $(basename ${DISK})"
+dd if="${UBOOT_BIN}" of="${DISK}" bs=1K seek=8 conv=fsync,notrunc >"${SAVE_ERROR}" 2>&1 || show_error
+
+EGON_MAGIC="$(dd if="${DISK}" bs=1 skip=8196 count=8 2>/dev/null)"
+if [ "${EGON_MAGIC}" != "eGON.BT0" ]; then
+  echo "image: boot0 magic at 8 KiB is '${EGON_MAGIC}', expected eGON.BT0"
+  show_error
+fi
+
+if [ "${EE_ANDROID_FIRST:-yes}" != "no" ]; then
+  echo "image: Android-first: disabling microSD boot0 (eGON.BT0 -> eGON.EE0)"
+  printf 'EE0' | dd of="${DISK}" bs=1 seek=8201 count=3 conv=notrunc >"${SAVE_ERROR}" 2>&1 || show_error
+  [ "$(dd if="${DISK}" bs=1 skip=8196 count=8 2>/dev/null)" = "eGON.EE0" ] || show_error
+fi
+
+ANDROID_SCRIPT="$(get_pkg_directory ee-android-first)/android/arm-emuelec.sh"
+if [ -f "${ANDROID_SCRIPT}" ]; then
+  mmd ::/android >"${SAVE_ERROR}" 2>&1 || show_error
+  mcopy "${ANDROID_SCRIPT}" ::/android/arm-emuelec.sh >"${SAVE_ERROR}" 2>&1 || show_error
+fi
