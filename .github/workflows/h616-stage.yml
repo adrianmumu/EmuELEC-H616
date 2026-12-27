@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# One ~6 h slice of the EmuELEC H616 image build (called by build-h616.yml).
+name: h616-stage
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        type: number
+        required: true
+      prev_run_id:
+        description: run holding the state artifact ('' = this run)
+        type: string
+        default: ''
+      prev_artifact:
+        description: state artifact to resume from ('' = start from scratch)
+        type: string
+        default: ''
+    outputs:
+      status:
+        description: done | continue | failed
+        value: ${{ jobs.build.outputs.status }}
+
+jobs:
+  build:
+    name: stage ${{ inputs.stage }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 358
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - name: Deadline for this stage
+        run: echo "DEADLINE=$(( $(date +%s) + 350 * 60 ))" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - name: Prepare runner (disk, /work, host packages)
+        run: bash .github/scripts/h616-prepare-runner.sh
+
+      - name: Download state ${{ inputs.prev_artifact }}
+        if: inputs.prev_artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.prev_artifact }}
+          path: /work/restore
+          run-id: ${{ inputs.prev_run_id != '' && inputs.prev_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Restore state
+        if: inputs.prev_artifact != ''
+        run: bash .github/scripts/h616-restore-state.sh /work/restore
+
+      - name: make image
+        id: build
+        run: bash .github/scripts/h616-build-stage.sh "$DEADLINE"
+
+      - name: Verify image
+        if: steps.build.outputs.status == 'done'
+        run: bash .github/scripts/h616-verify-image.sh
+
+      - name: Upload image
+        if: steps.build.outputs.status == 'done'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EmuELEC-H616-image
+          path: /work/out/image/
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload state for the next stage
+        if: steps.build.outputs.status == 'continue' || steps.build.outputs.status == 'failed'
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-${{ inputs.stage }}
+          path: /work/out/state/
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ inputs.stage }}
+          path: |
+            /work/out/*.log
+            /work/out/*.txt
+            /work/out/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fail the chain on a build error
+        if: steps.build.outputs.status == 'failed'
+        run: |
+          echo "::error::a package failed to build, see logs-${{ inputs.stage }}"
+          exit 1

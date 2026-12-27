@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# EmuELEC 4.8 -> Allwinner H616 (DISNEY 14): quick checks, then the image build
+# chained over several ~6 h jobs (GitHub-hosted runners stop a job at 6 h).
+# Each stage saves the build tree as an artifact and the next one resumes it.
+name: EmuELEC H616
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: what to run
+        type: choice
+        options: [check+build, check, build]
+        default: check+build
+      resume_run_id:
+        description: resume the build from this run (empty = from scratch)
+        type: string
+        default: ''
+      resume_artifact:
+        description: state artifact of that run, e.g. state-3
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: emuelec-h616
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: quick check (dtb, u-boot, seekwave)
+    if: inputs.mode != 'build'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare runner
+        run: bash .github/scripts/h616-prepare-runner.sh
+      - name: Quick check
+        run: bash .github/scripts/h616-quick-check.sh
+      - name: Upload check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quick-check
+          path: /work/out/
+          retention-days: 14
+
+  s1:
+    needs: check
+    if: always() && inputs.mode != 'check' && (needs.check.result == 'success' || needs.check.result == 'skipped')
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 1
+      prev_run_id: ${{ inputs.resume_run_id }}
+      prev_artifact: ${{ inputs.resume_artifact }}
+
+  s2:
+    needs: s1
+    if: needs.s1.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 2
+      prev_artifact: state-1
+
+  s3:
+    needs: s2
+    if: needs.s2.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 3
+      prev_artifact: state-2
+
+  s4:
+    needs: s3
+    if: needs.s3.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 4
+      prev_artifact: state-3
+
+  s5:
+    needs: s4
+    if: needs.s4.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 5
+      prev_artifact: state-4
+
+  s6:
+    needs: s5
+    if: needs.s5.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 6
+      prev_artifact: state-5
+
+  s7:
+    needs: s6
+    if: needs.s6.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 7
+      prev_artifact: state-6
+
+  s8:
+    needs: s7
+    if: needs.s7.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 8
+      prev_artifact: state-7
+
+  s9:
+    needs: s8
+    if: needs.s8.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 9
+      prev_artifact: state-8
+
+  s10:
+    needs: s9
+    if: needs.s9.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 10
+      prev_artifact: state-9
+
+  s11:
+    needs: s10
+    if: needs.s10.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 11
+      prev_artifact: state-10
+
+  s12:
+    needs: s11
+    if: needs.s11.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 12
+      prev_artifact: state-11
