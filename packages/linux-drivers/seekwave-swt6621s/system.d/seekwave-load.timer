@@ -1,0 +1,11 @@
+[Unit]
+Description=Delayed load of the Seekwave Wi-Fi/Bluetooth driver
+
+[Timer]
+# Upstream measured that 20 s after boot the SDIO controller is past the
+# window where the first firmware write fails. Do not lower it.
+OnBootSec=20s
+Unit=seekwave-load.service
+
+[Install]
+WantedBy=timers.target

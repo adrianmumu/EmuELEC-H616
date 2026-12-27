@@ -1,0 +1,9 @@
+[Unit]
+Description=Load Seekwave Wi-Fi/Bluetooth (delayed)
+After=systemd-udev-settle.service kernel-overlays.service
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/seekwave-load

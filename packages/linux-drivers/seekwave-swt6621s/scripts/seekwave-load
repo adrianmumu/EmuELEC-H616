@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Load the Seekwave SDIO Wi-Fi/BT stack once the SDIO bus has settled.
+#
+# Firmware: the image only carries the GPL package's SWT6621S files. The
+# SV6160 of the DISNEY 14 box needs its own blobs (SWT6621_IRAM_SDIO.bin,
+# SWT6621_DRAM_SDIO.bin, calibration files), which cannot be redistributed:
+# copy them from the box's Android /vendor/etc/firmware to the folder
+# "seekwave-firmware" of the microSD FAT partition (/flash) or to
+# /storage/.config/firmware. They are linked into the runtime firmware
+# directory before the modules load.
+
+log() { echo "seekwave-load: $*" >/dev/kmsg; echo "seekwave-load: $*"; }
+
+# hard floor: never touch the chip before 20 s of uptime
+up=$(cut -d. -f1 /proc/uptime)
+[ "$up" -ge 20 ] || sleep $((20 - up))
+
+FW_RUN=/run/kernel-overlays/firmware
+for src in /flash/seekwave-firmware /storage/.config/firmware/seekwave; do
+  if [ -d "$src" ] && [ -n "$(ls "$src" 2>/dev/null)" ]; then
+    mkdir -p "$FW_RUN"
+    cp -rfs "$src"/* "$FW_RUN"/ && log "firmware linked from $src"
+  fi
+done
+[ -e "$FW_RUN/SWT6621_IRAM_SDIO.bin" ] || [ -e /usr/lib/firmware/SWT6621_IRAM_SDIO.bin ] || \
+  log "WARNING: SWT6621_IRAM_SDIO.bin (SV6160 firmware) not found, see /flash/seekwave-firmware"
+
+# order matters: skw_sdio_lite boots the chip and creates the Wi-Fi/BT
+# platform devices the other two drivers bind to
+for m in skw_sdio_lite swt6621s_wifi skwbt; do
+  if modprobe "$m"; then log "loaded $m"; else log "FAILED to load $m"; fi
+done
+exit 0

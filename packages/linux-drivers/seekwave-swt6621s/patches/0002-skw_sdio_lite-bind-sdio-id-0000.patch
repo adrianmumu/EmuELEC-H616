@@ -1,0 +1,24 @@
+From: EmuELEC H616 port
+Subject: [PATCH] skw_sdio_lite: also bind to SDIO id 0000:0000
+
+The SV6160 of the DISNEY 14 (athena-p7) H616 box reports vendor/device
+0000:0000 (read from sysfs under its Android 5.4 kernel, where the vendor
+driver is bound anyway), so the 3607:6160 entry never matches. Enable the
+(0, 0) entry the vendor source already carries commented out. Only the
+Seekwave chip sits on that SDIO bus.
+---
+diff --git a/src/seekwaveplatform_lite/sdio/skw_sdio_main.c b/src/seekwaveplatform_lite/sdio/skw_sdio_main.c
+index b4ef6a9..b06ae6f 100755
+--- a/src/seekwaveplatform_lite/sdio/skw_sdio_main.c
++++ b/src/seekwaveplatform_lite/sdio/skw_sdio_main.c
+@@ -1151,7 +1151,9 @@ static const struct dev_pm_ops skw_sdio_pm_ops = {
+ 
+ static const struct sdio_device_id skw_sdio_ids[] = {
+ 	//{ .compatible = "seekwave-sdio", },
+-	//{SDIO_DEVICE(0, 0)},
++	/* SV6160 on the DISNEY 14 / athena-p7 H616 box reports SDIO id 0000:0000
++	 * (also under its Android vendor kernel), so it never matches 3607:6160. */
++	{SDIO_DEVICE(0, 0)},
+ 	{SDIO_DEVICE(0x3607, 0x6160)},
+ 	{SDIO_DEVICE(0x1FFE, 0x6621)},
+ 	{},
