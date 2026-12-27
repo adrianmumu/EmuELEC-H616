@@ -76,7 +76,9 @@ if [ "$status" = "failed" ]; then
   done
 fi
 
-if [ "$status" != "done" ]; then
+# base-only build (parallel CI): the finished tree is the input of the
+# fan-out workers, so keep it even when done
+if [ "$status" != "done" ] || [ "${H616_BASE_ONLY:-no}" = "yes" ]; then
   echo "::group::save state"
   du -sh /work/build /work/sources 2>/dev/null
   mkdir -p "$OUT/state"

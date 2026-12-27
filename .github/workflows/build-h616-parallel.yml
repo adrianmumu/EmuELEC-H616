@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# EmuELEC H616: parallel build on GitHub-hosted runners (up to 20 at once).
+#  1. base: the image without emulator packages (H616_BASE_ONLY=yes),
+#     chained ~6 h stages, ends by uploading the finished tree (base-state)
+#  2. fan-out: 20 workers restore base-state and each builds 1/20 of the
+#     emulator/core packages, uploading only the files they added (delta-N)
+#  3. merge: base-state + all deltas, then the normal `make image` builds
+#     anything a worker could not (retry) and packs ONE image, verified.
+# Same tree, patches, kernel config, DTB and toolchain everywhere: every
+# worker starts from the same base tree.
+name: EmuELEC H616 parallel
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_run_id:
+        description: reuse base-state from this run and skip the base (empty = build the base)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: emuelec-h616
+  cancel-in-progress: false
+
+jobs:
+  b1:
+    if: inputs.base_run_id == ''
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 1
+      base_only: true
+
+  b2:
+    needs: b1
+    if: needs.b1.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 2
+      prev_artifact: state-1
+      base_only: true
+
+  b3:
+    needs: b2
+    if: needs.b2.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 3
+      prev_artifact: state-2
+      base_only: true
+
+  b4:
+    needs: b3
+    if: needs.b3.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 4
+      prev_artifact: state-3
+      base_only: true
+
+  b5:
+    needs: b4
+    if: needs.b4.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 5
+      prev_artifact: state-4
+      base_only: true
+
+  b6:
+    needs: b5
+    if: needs.b5.outputs.status == 'continue'
+    uses: ./.github/workflows/h616-stage.yml
+    with:
+      stage: 6
+      prev_artifact: state-5
+      base_only: true
+
+  fanout:
+    name: worker ${{ matrix.idx }}
+    needs: [b1, b2, b3, b4, b5, b6]
+    if: always() && (inputs.base_run_id != '' || contains(join(needs.*.outputs.status, ','), 'done'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Deadline
+        run: echo "DEADLINE=$(( $(date +%s) + 350 * 60 ))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Prepare runner
+        run: bash .github/scripts/h616-prepare-runner.sh
+      - name: Download base-state
+        uses: actions/download-artifact@v4
+        with:
+          name: base-state
+          path: /work/restore
+          run-id: ${{ inputs.base_run_id != '' && inputs.base_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Restore base
+        run: bash .github/scripts/h616-restore-state.sh /work/restore
+      - name: Build my share of the emulators
+        id: work
+        run: bash .github/scripts/h616-fanout.sh ${{ matrix.idx }} 20 "$DEADLINE"
+      - name: Upload delta
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-${{ matrix.idx }}
+          path: /work/out/delta/
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload worker logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-logs-${{ matrix.idx }}
+          path: |
+            /work/out/worker-*.log
+            /work/out/worker-*.txt
+            /work/out/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  merge:
+    name: merge + single image
+    needs: [fanout]
+    if: always() && needs.fanout.result != 'skipped' && needs.fanout.result != 'cancelled'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 358
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - name: Deadline
+        run: echo "DEADLINE=$(( $(date +%s) + 350 * 60 ))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Prepare runner
+        run: bash .github/scripts/h616-prepare-runner.sh
+      - name: Download base-state
+        uses: actions/download-artifact@v4
+        with:
+          name: base-state
+          path: /work/restore
+          run-id: ${{ inputs.base_run_id != '' && inputs.base_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Restore base
+        run: bash .github/scripts/h616-restore-state.sh /work/restore
+      - name: Download worker deltas
+        uses: actions/download-artifact@v4
+        with:
+          pattern: delta-*
+          path: /work/deltas
+      - name: Merge deltas
+        run: bash .github/scripts/h616-merge.sh /work/deltas
+      - name: make image (packs everything, builds what a worker missed)
+        id: build
+        run: bash .github/scripts/h616-build-stage.sh "$DEADLINE"
+      - name: Verify image
+        if: steps.build.outputs.status == 'done'
+        run: bash .github/scripts/h616-verify-image.sh
+      - name: Upload image
+        if: steps.build.outputs.status == 'done'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EmuELEC-H616-image
+          path: /work/out/image/
+          compression-level: 0
+          retention-days: 30
+      - name: Upload state (if the merge ran out of time)
+        if: steps.build.outputs.status == 'continue' || steps.build.outputs.status == 'failed'
+        uses: actions/upload-artifact@v4
+        with:
+          name: merge-state
+          path: /work/out/state/
+          compression-level: 0
+          retention-days: 7
+      - name: Upload logs and worker report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merge-logs
+          path: |
+            /work/out/*.log
+            /work/out/*.txt
+            /work/out/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Fail on build error
+        if: steps.build.outputs.status != 'done'
+        run: exit 1

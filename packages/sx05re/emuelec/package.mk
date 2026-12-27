@@ -90,6 +90,29 @@ if [ "${DEVICE}" == "RK356x" ] || [ "${DEVICE}" == "OdroidM1" ]; then
 	done
 fi
 
+# H616 parallel CI (.github/workflows/build-h616-parallel.yml): emulators and
+# cores are leaves of the build graph. H616_BASE_ONLY=yes builds the image
+# without them; fan-out jobs build H616_EMULATORS in parallel; a last job
+# merges everything and runs the normal build, which then only packs.
+if [ "${DEVICE}" == "H616" ]; then
+  H616_EMULATORS=""
+  for dep in ${PKG_DEPENDS_TARGET}; do
+    case " ${LIBRETRO_CORES} ${PKG_EMUS} ${PKG_EXPERIMENTAL} swanstation pcsx_rearmed yabasanshiro " in
+      *" ${dep} "*) H616_EMULATORS+=" ${dep}" ;;
+    esac
+  done
+  if [ "${H616_BASE_ONLY}" == "yes" ]; then
+    H616_DEPENDS=""
+    for dep in ${PKG_DEPENDS_TARGET}; do
+      case " ${H616_EMULATORS} " in
+        *" ${dep} "*) ;;
+        *) H616_DEPENDS+=" ${dep}" ;;
+      esac
+    done
+    PKG_DEPENDS_TARGET="${H616_DEPENDS# }"
+  fi
+fi
+
 makeinstall_target() {
 
 	mkdir -p ${INSTALL}/usr/bin

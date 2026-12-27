@@ -16,6 +16,10 @@ on:
         description: state artifact to resume from ('' = start from scratch)
         type: string
         default: ''
+      base_only:
+        description: build the image without the emulator packages (parallel CI base)
+        type: boolean
+        default: false
     outputs:
       status:
         description: done | continue | failed
@@ -26,6 +30,8 @@ jobs:
     name: stage ${{ inputs.stage }}
     runs-on: ubuntu-22.04
     timeout-minutes: 358
+    env:
+      H616_BASE_ONLY: ${{ inputs.base_only && 'yes' || 'no' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -56,13 +62,14 @@ jobs:
 
       - name: Verify image
         if: steps.build.outputs.status == 'done'
+        continue-on-error: ${{ inputs.base_only }}
         run: bash .github/scripts/h616-verify-image.sh
 
       - name: Upload image
         if: steps.build.outputs.status == 'done'
         uses: actions/upload-artifact@v4
         with:
-          name: EmuELEC-H616-image
+          name: ${{ inputs.base_only && 'EmuELEC-H616-base-image' || 'EmuELEC-H616-image' }}
           path: /work/out/image/
           compression-level: 0
           retention-days: 30
@@ -72,6 +79,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: state-${{ inputs.stage }}
+          path: /work/out/state/
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload finished base tree for the fan-out workers
+        if: inputs.base_only && steps.build.outputs.status == 'done'
+        uses: actions/upload-artifact@v4
+        with:
+          name: base-state
           path: /work/out/state/
           compression-level: 0
           retention-days: 7
