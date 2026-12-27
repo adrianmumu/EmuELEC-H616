@@ -57,12 +57,24 @@ fi
 echo "status=$status"
 echo "status=$status" >>"${GITHUB_OUTPUT:-/dev/null}"
 
-# logs (small): last 3000 lines and the per-package thread logs
+# logs (small): last 3000 lines and the per-package thread logs. Artifact
+# names may not contain ':' (package names like "foo:host"), so rename.
 tail -n 3000 "$LOG" >"$OUT/build-tail.log" 2>/dev/null
 mkdir -p "$OUT/logs"
 for b in /work/build/build.*; do
-  [ -d "$b/.threads" ] && cp -r "$b/.threads" "$OUT/logs/$(basename "$b")-threads" 2>/dev/null
+  [ -d "$b/.threads/logs" ] || continue
+  for f in "$b"/.threads/logs/* "$b"/.threads/plan "$b"/.threads/joblog "$b"/.threads/history; do
+    [ -f "$f" ] && cp "$f" "$OUT/logs/$(basename "$f" | tr ':' '_')"
+  done
 done
+if [ "$status" = "failed" ]; then
+  echo "::group::build error (last 150 lines of build.log)"
+  tail -n 150 "$LOG"
+  echo "::endgroup::"
+  for f in $(grep -l -E "FAILURE|Error [0-9]|error:" "$OUT"/logs/* 2>/dev/null | head -3); do
+    echo "::group::failed package log $(basename "$f")"; tail -n 120 "$f"; echo "::endgroup::"
+  done
+fi
 
 if [ "$status" != "done" ]; then
   echo "::group::save state"
