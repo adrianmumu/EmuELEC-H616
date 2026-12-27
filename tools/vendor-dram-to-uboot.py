@@ -213,8 +213,8 @@ def pmic_lines(nodes, regs):
             raise SystemExit("no vendor CPU OPP at %d Hz for the SPL CPU voltage" % SPL_CPU_HZ)
         out += PMIC_I2C_BLOCK + [
             "CONFIG_AXP313_POWER=y",
-            "# dcdc1 (VDD-SYS/GPU) %d uV and dcdc3 (VCC-DRAM) %d uV: measured on the box" % (dcdc1, dcdc3),
-            "CONFIG_AXP_DCDC1_VOLT=%d" % (dcdc1 // 1000),
+            "# dcdc3 (VCC-DRAM) %d uV: measured on the box. dcdc1 (VDD-SYS/GPU, %d uV)"
+            " has no U-Boot symbol for the AXP313 and is left at its power-on value" % (dcdc3, dcdc1),
             "# dcdc2 (VDD-CPU): highest vendor OPP voltage at %d MHz over all bins" % (SPL_CPU_HZ // 1000000),
             "CONFIG_AXP_DCDC2_VOLT=%d" % (dcdc2 // 1000),
             "CONFIG_AXP_DCDC3_VOLT=%d" % (dcdc3 // 1000)]

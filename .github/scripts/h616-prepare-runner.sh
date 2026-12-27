@@ -41,7 +41,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommend
   python3 libc6-dev libncurses5-dev libjson-perl libxml-parser-perl libparse-yapp-perl \
   golang-go git openssh-client rsync locales \
   device-tree-compiler gcc-aarch64-linux-gnu bison flex libssl-dev libgnutls28-dev \
-  swig python3-dev python3-setuptools python3-pyelftools python3-pip \
+  swig python3-dev python3-setuptools python3-pyelftools python3-pip python3-venv \
   squashfs-tools mtools dosfstools fdisk parted
 sudo locale-gen en_US.UTF-8 >/dev/null
 echo "::endgroup::"

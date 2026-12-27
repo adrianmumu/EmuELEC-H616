@@ -60,9 +60,15 @@ else
 fi
 
 section "dtbs_check (bindings, report only)"
-pip3 install --quiet --user dtschema yamllint >/dev/null 2>&1 && export PATH="$HOME/.local/bin:$PATH"
-make -C "$KSRC" $X CHECK_DTBS=y allwinner/sun50i-h616-disney14.dtb >"$OUT/dtbs-check.log" 2>&1
-grep -E "disney14|error|Error" "$OUT/dtbs-check.log" | head -60 | sed 's/^/  /' | tee -a "$REPORT"
+python3 -m venv /work/dtschema-venv >"$OUT/dtschema-install.log" 2>&1 && \
+  /work/dtschema-venv/bin/pip install --quiet --upgrade pip dtschema yamllint >>"$OUT/dtschema-install.log" 2>&1
+if [ -x /work/dtschema-venv/bin/dt-doc-validate ]; then
+  PATH="/work/dtschema-venv/bin:$PATH" make -C "$KSRC" $X CHECK_DTBS=y allwinner/sun50i-h616-disney14.dtb >"$OUT/dtbs-check.log" 2>&1
+  grep -E "disney14.*(warning|error)|failed|Error" "$OUT/dtbs-check.log" | head -80 | sed 's/^/  /' | tee -a "$REPORT"
+  log "  (dtbs_check finished, $(grep -c 'disney14' "$OUT/dtbs-check.log") disney14 lines)"
+else
+  log "  dtschema could not be installed (see dtschema-install.log)"; tail -5 "$OUT/dtschema-install.log" | tee -a "$REPORT"
+fi
 
 section "kernel modules_prepare"
 make -C "$KSRC" $X -j"$(nproc)" modules_prepare >"$OUT/modules_prepare.log" 2>&1 || { log "FAIL: modules_prepare"; tail -30 "$OUT/modules_prepare.log"; fatal=1; }
