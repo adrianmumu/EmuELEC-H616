@@ -2,6 +2,7 @@
 # EmuELEC 4.8 -> Allwinner H616 (DISNEY 14): quick checks, then the image build
 # chained over several ~6 h jobs (GitHub-hosted runners stop a job at 6 h).
 # Each stage saves the build tree as an artifact and the next one resumes it.
+# Start it from the Actions tab or: gh workflow run build-h616.yml -f mode=check
 name: EmuELEC H616
 
 on:
