@@ -1,0 +1,12 @@
+CONFIG_ARM=y
+CONFIG_ARCH_SUNXI=y
+CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-h616-disney14"
+CONFIG_SPL=y
+CONFIG_MACH_SUN50I_H616=y
+# DRAM type/clock/timing and PMIC are appended from dram.config at build
+# time; that file must be generated from the box's own vendor data.
+# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
+# MD: RMII internal PHY id 0x00441400 -> in-package AC200/AC300 EPHY
+CONFIG_SUNXI_H616_INTERNAL_EPHY=y
+CONFIG_USB_EHCI_HCD=y
+CONFIG_USB_OHCI_HCD=y

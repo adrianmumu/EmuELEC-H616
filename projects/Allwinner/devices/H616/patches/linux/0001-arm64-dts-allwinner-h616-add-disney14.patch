@@ -1,0 +1,208 @@
+From: EmuELEC H616 port
+Subject: [PATCH] arm64: dts: allwinner: h616: add DISNEY 14 (athena-p7) TV box
+
+---
+diff -Nur a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
+--- a/arch/arm64/boot/dts/allwinner/Makefile	2026-12-27 14:11:59.479241973 +0000
++++ b/arch/arm64/boot/dts/allwinner/Makefile	2026-12-27 14:11:59.486169878 +0000
+@@ -56,6 +56,7 @@
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-bigtreetech-pi.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-orangepi-zero2.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-x96-mate.dtb
++dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h616-disney14.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-longanpi-3h.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero2w.dtb
+ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h618-orangepi-zero3.dtb
+diff -Nur a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts b/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts	1970-01-01 00:00:00.000000000 +0000
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-disney14.dts	2026-12-27 14:11:59.488126211 +0000
+@@ -0,0 +1,189 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * "DISNEY 14" Android TV box, board athena-p7, Allwinner H616 (sun50iw9p1).
++ *
++ * Provenance of every enabled block (see docs/DEVICE-TREE.md):
++ *  - SoC / package level (identical on every H616): UART0 on PH0/PH1, SD
++ *    controller mmc0 on PF0..PF5, USB 0..3, IR receiver, display engine +
++ *    HDMI, audio hub + HDMI audio, GPU, EMAC1 + in-package AC200/AC300 EPHY
++ *    (TWI3 PA10/PA11, PWM5 24 MHz on PA12, PHY address 1, rx/tx delay taken
++ *    unchanged from three upstream H616 boards of different vendors).
++ *  - From the box itself (ESPECIFICACIONES-TV-BOX.md, read over ADB):
++ *    H616, 4x A53, Mali-G31 MP1, 4x EHCI, sunxi-ir, RMII internal PHY with
++ *    id 0x00441400, HDMI output, SD slot.
++ *
++ * Deliberately NOT described until the box's own vendor device tree is
++ * available (/sys/firmware/fdt), because they are board-routed and must not
++ * be guessed: the PMIC and its rails (so no cpu-supply/mali-supply: no DVFS,
++ * CPU and GPU stay at the boot clocks), the SD card-detect GPIO (broken-cd:
++ * polled), USB VBUS switches (assumed hard-wired on), the Seekwave Wi-Fi/BT
++ * power sequence (no mainline driver exists anyway), LEDs and the VFD.
++ *
++ * The internal eMMC (mmc2) stays disabled on purpose: Linux on the microSD
++ * never sees the Android flash, so it cannot be modified by accident.
++ *
++ * Memory size is not listed: U-Boot probes the DRAM and fills /memory.
++ */
++
++/dts-v1/;
++
++#include "sun50i-h616.dtsi"
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/arm-gic.h>
++
++/ {
++	model = "DISNEY 14 (athena-p7, Allwinner H616)";
++	compatible = "allwinner,athena-p7", "allwinner,sun50i-h616";
++
++	aliases {
++		serial0 = &uart0;
++		ethernet0 = &emac1;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++
++	connector {
++		compatible = "hdmi-connector";
++		type = "a";
++
++		port {
++			hdmi_con_in: endpoint {
++				remote-endpoint = <&hdmi_out_con>;
++			};
++		};
++	};
++};
++
++/* ---- package-internal AC200 companion: EPHY for EMAC1 ---- */
++&ac200 {
++	status = "okay";
++};
++
++&ac200_ephy_ctl {
++	phy-mode = "rmii";
++	x-powers,phy-address = <1>;
++	status = "okay";
++};
++
++&ac200_pwm_clk {
++	status = "okay";
++};
++
++&ahub {
++	status = "okay";
++};
++
++&de {
++	status = "okay";
++};
++
++&ehci0 {
++	status = "okay";
++};
++
++&ehci1 {
++	status = "okay";
++};
++
++&ehci2 {
++	status = "okay";
++};
++
++&ehci3 {
++	status = "okay";
++};
++
++&emac1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&rmii_pins>;
++	phy-mode = "rmii";
++	phy-handle = <&rmii_phy>;
++	allwinner,rx-delay-ps = <3100>;
++	allwinner,tx-delay-ps = <700>;
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++&hdmi {
++	status = "okay";
++};
++
++&hdmi_out {
++	hdmi_out_con: endpoint {
++		remote-endpoint = <&hdmi_con_in>;
++	};
++};
++
++&hdmi_sound {
++	status = "okay";
++};
++
++&i2c3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c3_pa_pins>;
++	status = "okay";
++};
++
++&ir {
++	status = "okay";
++};
++
++&mdio1 {
++	rmii_phy: ethernet-phy@1 {
++		compatible = "ethernet-phy-id0044.1400",
++			     "ethernet-phy-ieee802.3-c22";
++		reg = <1>;
++		clocks = <&ac200_ephy_ctl>;
++		resets = <&ac200_ephy_ctl>;
++		reset-names = "phy";
++	};
++};
++
++/* microSD: card-detect GPIO unknown on this board, so poll for the card */
++&mmc0 {
++	broken-cd;
++	disable-wp;
++	bus-width = <4>;
++	status = "okay";
++};
++
++&ohci0 {
++	status = "okay";
++};
++
++&ohci1 {
++	status = "okay";
++};
++
++&ohci2 {
++	status = "okay";
++};
++
++&ohci3 {
++	status = "okay";
++};
++
++&pwm {
++	status = "okay";
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_ph_pins>;
++	status = "okay";
++};
++
++&usbotg {
++	dr_mode = "host";
++	status = "okay";
++};
++
++&usbphy {
++	status = "okay";
++};

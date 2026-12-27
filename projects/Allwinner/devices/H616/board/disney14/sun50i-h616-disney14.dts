@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* U-Boot-only DT for the DISNEY 14 (athena-p7) H616 box: just what the
+ * bootloader needs (console, microSD, USB). Linux gets its own DTB through
+ * extlinux.conf. Board-routed details are omitted, see the Linux DTS. */
+/dts-v1/;
+#include "sun50i-h616.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "DISNEY 14 (athena-p7, Allwinner H616)";
+	compatible = "allwinner,athena-p7", "allwinner,sun50i-h616";
+	aliases { serial0 = &uart0; mmc0 = &mmc0; };
+	chosen { stdout-path = "serial0:115200n8"; };
+};
+
+&mmc0 { broken-cd; disable-wp; bus-width = <4>; status = "okay"; };
+&ehci0 { status = "okay"; };
+&ohci0 { status = "okay"; };
+&ehci1 { status = "okay"; };
+&ohci1 { status = "okay"; };
+&ehci2 { status = "okay"; };
+&ohci2 { status = "okay"; };
+&ehci3 { status = "okay"; };
+&ohci3 { status = "okay"; };
+&usbotg { dr_mode = "host"; status = "okay"; };
+&usbphy { status = "okay"; };
+&uart0 { pinctrl-names = "default"; pinctrl-0 = <&uart0_ph_pins>; status = "okay"; };

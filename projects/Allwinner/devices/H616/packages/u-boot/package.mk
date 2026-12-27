@@ -34,6 +34,23 @@ PKG_NEED_UNPACK="${PROJECT_DIR}/${PROJECT}/bootloader"
 [ -n "${DEVICE}" ] && PKG_NEED_UNPACK+=" ${PROJECT_DIR}/${PROJECT}/devices/${DEVICE}/bootloader"
 
 post_patch() {
+  # H616 port: out-of-tree board "disney14" (DISNEY 14 / athena-p7)
+  if [ "${UBOOT_SYSTEM}" = "disney14" ]; then
+    local brd="${PROJECT_DIR}/${PROJECT}/devices/${DEVICE}/board/disney14"
+    if [ ! -f "${brd}/dram.config" ]; then
+      echo "ERROR: ${brd}/dram.config is missing."
+      echo "The H616 DRAM type, clock and timing parameters of this box are not known."
+      echo "Generate them from the box's own vendor device tree (read-only, over ADB):"
+      echo "  adb pull /sys/firmware/fdt vendor.dtb"
+      echo "  tools/vendor-dram-to-uboot.py vendor.dtb > ${brd}/dram.config"
+      echo "See docs/DEVICE-TREE.md. Refusing to build a SPL with guessed DRAM settings."
+      die
+    fi
+    cp ${brd}/disney14_h616_defconfig ${PKG_BUILD}/configs/
+    cat ${brd}/dram.config >>${PKG_BUILD}/configs/disney14_h616_defconfig
+    cp ${brd}/sun50i-h616-disney14.dts ${PKG_BUILD}/dts/upstream/src/arm64/allwinner/
+  fi
+
   if [ -n "${UBOOT_SYSTEM}" ] && find_file_path bootloader/config; then
     PKG_CONFIG_FILE="${PKG_BUILD}/configs/$(${ROOT}/${SCRIPTS}/uboot_helper ${PROJECT} ${DEVICE} ${UBOOT_SYSTEM} config)"
     if [ -f "${PKG_CONFIG_FILE}" ]; then
