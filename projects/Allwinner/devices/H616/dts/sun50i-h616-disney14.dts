@@ -11,13 +11,27 @@
  *  - From the box itself (ESPECIFICACIONES-TV-BOX.md, read over ADB):
  *    H616, 4x A53, Mali-G31 MP1, 4x EHCI, sunxi-ir, RMII internal PHY with
  *    id 0x00441400, HDMI output, SD slot.
+ *  - From the box's own Android device tree (/sys/firmware/fdt, read-only,
+ *    2026-12-27) and the live regulator state (/sys/class/regulator):
+ *      PMIC   X-Powers AXP1530 on r_i2c (s_twi0, PL0/PL1) address 0x36;
+ *             rails dcdc1/dcdc2/dcdc3/aldo1/dldo1 (= AXP313A register map).
+ *             dcdc1 0.96 V VDD-SYS/GPU, dcdc2 VDD-CPU (cpu-supply),
+ *             dcdc3 1.50 V VCC-DRAM, aldo1 1.80 V, dldo1 3.30 V (SD/SDIO).
+ *      CPU    vendor OPP table 0.90-1.16 V, same speed-bin scheme as
+ *             mainline sun50i-h616-cpu-opp.dtsi.
+ *      GPU    vendor OPPs 306-600 MHz, voltage never changed by Android
+ *             (rail stays at the measured 0.96 V): frequency-only DVFS.
+ *      SD     card detect PF6, active low with pull-up.
+ *      USB    VBUS of all four ports from regulator "usb0-drvvbus", PH8
+ *             active high.
+ *      Wi-Fi/BT  Seekwave SV6160 (Android: module_info seekwave:SKW6160)
+ *             on sdc1 = mmc1 (PG0-PG5), WL_REG_ON PG18 active high,
+ *             BT_RST_N PG19 active low, 32 kHz clock out on PG10
+ *             (x32kfout). Bluetooth runs over SDIO (skw_sdio BT channels),
+ *             not over a UART.
  *
- * Deliberately NOT described until the box's own vendor device tree is
- * available (/sys/firmware/fdt), because they are board-routed and must not
- * be guessed: the PMIC and its rails (so no cpu-supply/mali-supply: no DVFS,
- * CPU and GPU stay at the boot clocks), the SD card-detect GPIO (broken-cd:
- * polled), USB VBUS switches (assumed hard-wired on), the Seekwave Wi-Fi/BT
- * power sequence (no mainline driver exists anyway), LEDs and the VFD.
+ * Still NOT described (not in the vendor DT or not needed): LEDs, the VFD,
+ * the PMIC interrupt line (none listed by the vendor DT).
  *
  * The internal eMMC (mmc2) stays disabled on purpose: Linux on the microSD
  * never sees the Android flash, so it cannot be modified by accident.
@@ -28,7 +42,9 @@
 /dts-v1/;
 
 #include "sun50i-h616.dtsi"
+#include "sun50i-h616-cpu-opp.dtsi"
 
+#include <dt-bindings/clock/sun6i-rtc.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 
@@ -55,6 +71,52 @@
 			};
 		};
 	};
+
+	/* vendor DT: regulator "usb0-drvvbus", gpio PH8 active high, 1 ms ramp,
+	 * supplying ehci0-3/ohci0-3 */
+	reg_usb_vbus: regulator-usb-vbus {
+		compatible = "regulator-fixed";
+		regulator-name = "usb-vbus";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-enable-ramp-delay = <1000>;
+		gpio = <&pio 7 8 GPIO_ACTIVE_HIGH>; /* PH8 */
+		enable-active-high;
+	};
+
+	/* vendor DT rfkill: wlan_regon PG18 (active high), bt_rst_n PG19
+	 * (active low), osc32k-out clock with pin PG10 in x32kfout function */
+	wifi_pwrseq: pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		clocks = <&rtc CLK_OSC32K_FANOUT>;
+		clock-names = "ext_clock";
+		pinctrl-names = "default";
+		pinctrl-0 = <&x32clk_fanout_pin>;
+		reset-gpios = <&pio 6 18 GPIO_ACTIVE_LOW>, /* PG18 WL_REG_ON */
+			      <&pio 6 19 GPIO_ACTIVE_LOW>; /* PG19 BT_RST_N */
+	};
+
+	/* vendor DT gpu operating-points: 306..600 MHz. Android never changes
+	 * the GPU voltage (dcdc1 stays at the measured 0.96 V), so every OPP
+	 * uses that value: frequency-only scaling, exactly like the vendor. */
+	gpu_opp_table: opp-table-gpu {
+		compatible = "operating-points-v2";
+
+		opp-306000000 { opp-hz = /bits/ 64 <306000000>; opp-microvolt = <960000>; };
+		opp-336000000 { opp-hz = /bits/ 64 <336000000>; opp-microvolt = <960000>; };
+		opp-360000000 { opp-hz = /bits/ 64 <360000000>; opp-microvolt = <960000>; };
+		opp-384000000 { opp-hz = /bits/ 64 <384000000>; opp-microvolt = <960000>; };
+		opp-420000000 { opp-hz = /bits/ 64 <420000000>; opp-microvolt = <960000>; };
+		opp-456000000 { opp-hz = /bits/ 64 <456000000>; opp-microvolt = <960000>; };
+		opp-504000000 { opp-hz = /bits/ 64 <504000000>; opp-microvolt = <960000>; };
+		opp-540000000 { opp-hz = /bits/ 64 <540000000>; opp-microvolt = <960000>; };
+		opp-576000000 { opp-hz = /bits/ 64 <576000000>; opp-microvolt = <960000>; };
+		opp-600000000 { opp-hz = /bits/ 64 <600000000>; opp-microvolt = <960000>; };
+	};
+};
+
+&cpu0 {
+	cpu-supply = <&reg_dcdc2>;
 };
 
 /* ---- package-internal AC200 companion: EPHY for EMAC1 ---- */
@@ -107,6 +169,8 @@
 };
 
 &gpu {
+	mali-supply = <&reg_dcdc1>;
+	operating-points-v2 = <&gpu_opp_table>;
 	status = "okay";
 };
 
@@ -145,11 +209,24 @@
 	};
 };
 
-/* microSD: card-detect GPIO unknown on this board, so poll for the card */
+/* microSD: vendor cd-gpios PF6, flags GPIO_ACTIVE_LOW | GPIO_PULL_UP;
+ * vmmc = dldo1 (3.3 V) as in the vendor DT */
 &mmc0 {
-	broken-cd;
+	vmmc-supply = <&reg_dldo1>;
+	cd-gpios = <&pio 5 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>; /* PF6 */
 	disable-wp;
 	bus-width = <4>;
+	status = "okay";
+};
+
+/* Seekwave SV6160 Wi-Fi + Bluetooth on SDIO (vendor sdc1: PG0-PG5, 4 bit,
+ * vmmc dldo1 3.3 V, vqmmc aldo1 1.8 V, non-removable) */
+&mmc1 {
+	vmmc-supply = <&reg_dldo1>;
+	vqmmc-supply = <&reg_aldo1>;
+	mmc-pwrseq = <&wifi_pwrseq>;
+	bus-width = <4>;
+	non-removable;
 	status = "okay";
 };
 
@@ -169,8 +246,67 @@
 	status = "okay";
 };
 
+/* PG (SDIO) bank: vendor runs it at 1.8 V, the same rail (aldo1) it uses
+ * as vqmmc of sdc1 */
+&pio {
+	vcc-pg-supply = <&reg_aldo1>;
+};
+
 &pwm {
 	status = "okay";
+};
+
+/* vendor DT: twi5 = s_twi0 (PL0/PL1, 400 kHz), pmu "x-powers,axp1530" at
+ * 0x36, no interrupt line. AXP1530 has the AXP313A register map and rail set
+ * (dcdc1-3, aldo1, dldo1). Fixed rails use the voltages measured on the
+ * running box; dcdc2 spans the vendor CPU OPP table (0.90-1.16 V) with the
+ * vendor ramp delay. */
+&r_i2c {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	axp1530: pmic@36 {
+		compatible = "x-powers,axp313a";
+		reg = <0x36>;
+
+		regulators {
+			reg_dcdc1: dcdc1 {
+				regulator-name = "vdd-sys-gpu";
+				regulator-always-on;
+				regulator-min-microvolt = <960000>;
+				regulator-max-microvolt = <960000>;
+			};
+
+			reg_dcdc2: dcdc2 {
+				regulator-name = "vdd-cpu";
+				regulator-always-on;
+				regulator-min-microvolt = <900000>;
+				regulator-max-microvolt = <1160000>;
+				regulator-ramp-delay = <200>;
+			};
+
+			reg_dcdc3: dcdc3 {
+				regulator-name = "vcc-dram";
+				regulator-always-on;
+				regulator-min-microvolt = <1500000>;
+				regulator-max-microvolt = <1500000>;
+			};
+
+			reg_aldo1: aldo1 {
+				regulator-name = "vcc-1v8";
+				regulator-always-on;
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			reg_dldo1: dldo1 {
+				regulator-name = "vcc-3v3";
+				regulator-always-on;
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+		};
+	};
 };
 
 &uart0 {
@@ -185,5 +321,9 @@
 };
 
 &usbphy {
+	usb0_vbus-supply = <&reg_usb_vbus>;
+	usb1_vbus-supply = <&reg_usb_vbus>;
+	usb2_vbus-supply = <&reg_usb_vbus>;
+	usb3_vbus-supply = <&reg_usb_vbus>;
 	status = "okay";
 };
