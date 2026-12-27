@@ -37,6 +37,12 @@ Habilitado (nivel SoC/paquete, igual en todo H616, o confirmado por el MD): UART
 
 **No** descrito a propósito (depende del cableado de la placa y no se inventa): PMIC y sus tensiones (sin DVFS: CPU/GPU a la frecuencia de arranque), GPIO de detección de tarjeta (`broken-cd`, se sondea), interruptores VBUS USB, encendido del Wi-Fi/BT Seekwave, LEDs/VFD. La eMMC interna (Android) está **desactivada** en Linux: EmuELEC no puede tocarla.
 
+## Wi-Fi y Bluetooth (Seekwave)
+
+Android usa el driver del fabricante (`skw_sdio 2.0.240722`). Para EmuELEC se integró el paquete `packages/linux-drivers/seekwave-swt6621s` (fuente GPL de github.com/retro98boy/swt6621s, commit `e49829a`, usado en la KickPi K2B V2 con H618; compatibilidad de kernel hasta 7.3). Módulos: `skw_sdio_lite`, `swt6621s_wifi`, `skwbt` + firmware. Chips reconocidos: SWT6621S (SDIO `1FFE:6621`) y SV6160 (`3607:6160`).
+
+Pendiente: confirmar el ID SDIO del chip de la caja, describir en el DTS el controlador SDIO (mmc1), el pin de encendido y el UART del Bluetooth a partir de `vendor.dtb`, y compilar contra el kernel 7.4 (no compilado todavía).
+
 ## Bloqueo actual: parámetros de DRAM
 
 El SPL de U-Boot inicializa la RAM antes que nada. El H616 necesita tipo de DRAM, frecuencia y los valores DX_ODT, DX_DRI, CA_DRI, ODT_EN, TPR0/1/2/6/10/11/12 de **esta** placa. El MD solo da 2 GB y 600 MHz. Sin ellos la compilación de U-Boot se detiene con un mensaje (no se generan valores supuestos). Para obtenerlos (solo lectura):
