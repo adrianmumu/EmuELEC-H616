@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds only the SV6160 Wi-Fi/Bluetooth modules against the Linux 7.4 tree and
+# the exact kernel config of the installed image. Does not build EmuELEC.
+name: wifi-sv6160
+on:
+  push:
+    branches: [wifi-sv6160]
+permissions:
+  contents: read
+concurrency:
+  group: wifi-sv6160
+  cancel-in-progress: true
+jobs:
+  modules:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare runner
+        run: bash .github/scripts/h616-prepare-runner.sh
+      - name: Build modules
+        run: bash wifi-sv6160/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modulos
+          path: /work/out/
+          retention-days: 14
