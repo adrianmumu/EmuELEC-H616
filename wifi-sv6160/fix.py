@@ -28,6 +28,9 @@ def lite(src):
     # rx_submit is already checked by the enclosing condition.
     rx = src / "seekwaveplatform_lite/sdio/skw_sdio_rx.c"
     sub(rx, r"if \(header->len && port->pdev\)", "if (header->len)", 2)
+    # A failed Bluetooth start must not crash the whole chip: Wi-Fi shares it.
+    sub(src / "swtbt4l/skw_btdriver.c",
+        r"        if\(skw_data\)\s*\{\s*skw_data->pdata->modem_assert\(\);\s*\}\n", "", 1)
 
 
 def wifi(root, litesrc):
@@ -44,12 +47,17 @@ def wifi(root, litesrc):
         sub(hdr, rf"return skw_{op}_wifi_service\(\);",
             f"return (skw_wifi_pdata && skw_wifi_pdata->service_{op}) ?\n"
             f"\t\tskw_wifi_pdata->service_{op}() : -ENODEV;", 1)
-    sub(hdr, r"int skw_start_wifi_service\(void\);",
+    sub(hdr, r"extern int skw_start_wifi_service\(void\);",
         "extern struct sv6160_platform_data *skw_wifi_pdata;", 1)
-    sub(hdr, r"int skw_stop_wifi_service\(void\);\n", "", 1)
+    sub(hdr, r"extern int skw_stop_wifi_service\(void\);\n", "", 1)
+
+    # strncpy() is gone in Linux 7.4
+    sub(drv / "skwifi/skw_vendor.c",
+        r"strncpy\(version, SKW_VERSION, sizeof\(version\)\);",
+        "strscpy(version, SKW_VERSION, sizeof(version));", 1)
 
     text = read(core)
-    head = "static int skw_drv_probe(struct platform_device *pdev)\n{"
+    head ="static int skw_drv_probe(struct platform_device *pdev)\n{"
     idx = "\tint idx = atomic_inc_return(&skw_chip_idx);\n"
     steps = ("\tskw_wifi_enable();\n\n\tif (skw_sync_cmd_event_version(wiphy) ||\n"
              "\t    skw_sync_chip_info(wiphy, &chip))\n\t\tgoto core_deinit;\n")
