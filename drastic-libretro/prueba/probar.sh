@@ -56,7 +56,7 @@ echo "== frontend killed with -9, running and paused"
 ./frontend $core "$rom" 3000 "$O/x" 60:s 61:s 62:s > /dev/null 2>&1 & p=$!; sleep 3; kill -9 $p; sleep 5; huerfanos kill9_paused
 
 echo "== RetroArch"
-printf 'video_driver = "gl"\naudio_driver = "null"\nvideo_vsync = "false"\nmenu_driver = "rgui"\nconfig_save_on_exit = "false"\n' > "$T/ra.cfg"
+printf 'video_driver = "gl"\naudio_driver = "null"\nvideo_vsync = "false"\nvrr_runloop_enable = "true"\nmenu_driver = "rgui"\nconfig_save_on_exit = "false"\n' > "$T/ra.cfg"
 timeout 90 xvfb-run -a retroarch --verbose --config "$T/ra.cfg" -L "$PWD/drastic_libretro.so" --max-frames=600 --max-frames-ss --max-frames-ss-path="$O/retroarch.png" "$rom" > "$O/retroarch.txt" 2>&1
 echo "exit $?"; retroarch --version 2>&1 | head -3; grep -iE 'drastic|core|geometry|error|warn' "$O/retroarch.txt" | head -40; huerfanos retroarch
 for f in "$O"/*.ppm; do convert "$f" "${f%.ppm}.png" && mv "$f" "$T/"; done

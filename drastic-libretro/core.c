@@ -168,7 +168,7 @@ static int start_child(const char *dir, const char *rom)
     S = mmap(NULL, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (S == MAP_FAILED) { S = NULL; close(fd); return 0; }
     atomic_store(&S->mid, 2);
-    atomic_store(&S->last_run, now_ms() + 10000);   /* let it load before the first retro_run */
+    /* last_run stays 0: DraStic holds after its first picture until RetroArch runs */
 
     while (environ[n]) n++;
     envp = malloc((n + 4) * sizeof *envp);
