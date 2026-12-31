@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds only the Vectrex core (libretro-vecx) at EmuELEC's commit, plus the
+# 3-D Imager and light pen patch. Does not build EmuELEC.
+name: vecx
+on:
+  push:
+    branches: [wifi-sv6160]
+    paths: ['vecx/**', '.github/workflows/vecx.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 15
+    env:
+      VECX: 841229a6a81a0461d08af6488f252dcec5266c6a
+      SHA256: d564413e9611b16e49e076cadd719587b6712c3cb435eaf90597c2db157546f4
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc make patch libgles-dev
+      - name: Build
+        run: |
+          curl -fsSL -o vecx.tar.gz "https://github.com/libretro/libretro-vecx/archive/$VECX.tar.gz"
+          echo "$SHA256  vecx.tar.gz" | sha256sum -c
+          mkdir src && tar xzf vecx.tar.gz -C src --strip-components=1
+          cd src
+          patch -p1 --fuzz=0 < ../vecx/3d-imager-light-pen.patch
+          CFLAGS="-O2 -mcpu=cortex-a53" make -j4 -f Makefile.libretro HAS_GPU=1 HAS_GLES=1
+          strip vecx_libretro.so
+          readelf -d vecx_libretro.so | grep NEEDED
+          objdump -T vecx_libretro.so | grep -o 'GLIBC_[0-9.]*' | sort -Vu
+          python3 -c "import ctypes; c = ctypes.CDLL('./vecx_libretro.so'); assert c.retro_api_version() == 1; print('loads')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vecx
+          path: src/vecx_libretro.so
+          retention-days: 14

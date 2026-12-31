@@ -1,0 +1,281 @@
+--- a/libretro.c
++++ b/libretro.c
+@@ -676,6 +676,8 @@
+       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,     "1" },
+       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X,     "3" },
+       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,     "4" },
++      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,     "Light pen" },
++      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,     "Light pen" },
+       { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Analog X" },
+       { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Analog Y" },
+ 
+@@ -1243,6 +1245,10 @@
+    if (input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y ))
+       buttons &= ~0x08;
+ 
++   /* either shoulder button puts the light pen on the screen */
++   alg_pen_touch = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L) ||
++      input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R);
++
+    /* Player 2 */
+    alg_jch2 = 128;
+    if (input_state_cb(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT))
+--- a/vecx.c
++++ b/vecx.c
+@@ -117,6 +117,33 @@
+ static unsigned dacset = 0;
+ static unsigned psgsamps = 0;
+ static unsigned psgcycs = 0;
++
++/* The 3-D Imager: goggles on the second joystick port, with a wheel that lets
++ * each eye see for half a turn. The game drives the motor with pulses on IO6 of
++ * the sound chip and waits for the wheel's index hole, seen on IO7 and on CA1.
++ * Without that signal the 3-D games stay black. The motor's figures are those
++ * of MAME (vectrex_m.cpp), but the wheel starts near its speed and gets there
++ * twice as fast: the real one leaves the screen black for ten seconds.
++ * shortcut: not in the save states, the game brings the wheel back to speed. */
++#define IMAGER_EYE 0.5 /* the first half of the turn is the right eye's */
++static double imager_freq; /* turns per second, 0 until a game starts the motor */
++static double imager_pos;  /* 0 to 1, the index hole is at 0 */
++static unsigned imager_motor;
++static unsigned imager_turned;
++
++/* at speed the picture follows the wheel, and only one eye's is shown */
++#define IMAGER_ON (imager_freq > 5.0)
++
++/* The light pen of Animaction, Art Master and Melody Master, on CA1 as well: it
++ * is there if the cartridge has LDA #$82, STA <IER, which turns that interrupt on
++ * and no other game of the time has. The joystick moves it and
++ * alg_pen_touch puts it on the screen, where it sees the beam go by. */
++#define PEN_SIGHT 600
++unsigned alg_pen_touch;
++static unsigned pen_on;
++static unsigned pen_seen;
++static long pen_x;
++static long pen_y;
+ 
+ void vecx_dac_set_buffer(int16_t *buffer) {
+     dacbuf = buffer;
+@@ -351,6 +378,12 @@
+          /* the sound chip is recieving data */
+          if (vecx_psg_get_reg() != 14)
+             vecx_psg_wr(via_ora);
++         else if (vecx_psg_get_enable() & 0x40) /* port A is an output */
++         {
++            imager_motor = !(via_ora & 0x40);
++            if (imager_motor && imager_freq == 0.0)
++               imager_freq = 26.0;
++         }
+          break;
+       case 0x18:
+          /* the sound chip is latching an address */
+@@ -468,12 +501,19 @@
+                if ((via_pcr & 0x0e) == 0x08)
+                   via_ca2 = 0;
+ 
++               via_ifr &= 0xfd; /* remove ca1 interrupt flag */
++               int_update ();
++
+                /* fall through */
+ 
+             case 0xf:
+                /* the snd chip is driving port a */
+                if ((via_orb & 0x18) == 0x08)
++               {
+                   data = vecx_psg_rd();
++                  if (vecx_psg_get_reg() == 14 && imager_freq > 0.0 && imager_pos < 1.0 / 360.0)
++                     data &= 0x7f;
++               }
+                else
+                   data = (unsigned char) via_ora;
+ 
+@@ -616,6 +656,9 @@
+                if ((via_pcr & 0x0e) == 0x08)
+                   via_ca2 = 0;
+ 
++               via_ifr &= 0xfd; /* remove ca1 interrupt flag */
++               int_update ();
++
+                /* fall through */
+ 
+             case 0xf:
+@@ -767,7 +810,8 @@
+          }
+       }
+    }
+-   else if (address < 0x8000) { } /* cartridge */
++   else if (address >= 0x2000 && address < 0x2800 && pen_on)
++      cart[address] = data; /* Animaction's cartridge has 2 KB of RAM for the drawings */
+ }
+ 
+ void vecx_reset (void)
+@@ -831,6 +875,19 @@
+ 
+ 	fcycles = FCYCLES_INIT;
+ 
++	imager_freq = 0.0;
++	imager_pos = 0.0;
++	imager_motor = 0;
++	imager_turned = 0;
++
++	pen_on = 0;
++	for (r = 0; r < 32765; r++)
++		if (cart[r] == 0x86 && cart[r + 1] == 0x82 && cart[r + 2] == 0x97 && cart[r + 3] == 0x0e)
++			pen_on = 1;
++	pen_seen = 0;
++	pen_x = ALG_MAX_X / 2;
++	pen_y = ALG_MAX_Y / 2;
++
+ 	e6809_read8 = read8;
+ 	e6809_write8 = write8;
+ 
+@@ -1004,12 +1061,31 @@
+       via_cb2h = 1;
+ }
+ 
++/* perform a single cycle worth of the 3-D Imager */
++
++static einline void imager_sstep (void)
++{
++   imager_freq += ((imager_motor ? 10.0 - 0.31 * imager_freq : 0.0) - 0.04 * imager_freq) * 2.0 / VECTREX_MHZ;
++   imager_pos  += imager_freq / VECTREX_MHZ;
++
++   if (imager_pos >= 1.0)
++   {
++      imager_pos   -= 1.0;
++      imager_turned = 1;
++      via_ifr      |= 0x02;
++      int_update ();
++   }
++}
++
+ static einline void alg_addline(
+       long x0, long y0,
+       long x1, long y1, unsigned char color)
+ {
+    unsigned long key;
+    long index;
++
++   if (IMAGER_ON && imager_pos >= IMAGER_EYE)
++      return;
+ 
+    key = (unsigned long) x0;
+    key = key * 31 + (unsigned long) y0;
+@@ -1050,6 +1126,43 @@
+       vector_hash[key] = vector_draw_cnt;
+       vector_draw_cnt++;
+    }
++}
++
++/* perform a single cycle worth of the light pen */
++
++static einline void pen_sstep (void)
++{
++   unsigned seen = alg_pen_touch && alg_vectoring && alg_vector_color &&
++         labs (alg_curr_x - pen_x) < PEN_SIGHT && labs (alg_curr_y - pen_y) < PEN_SIGHT;
++
++   if (seen && !pen_seen)
++   {
++      via_ifr |= 0x02;
++      int_update ();
++   }
++   pen_seen = seen;
++}
++
++/* move the light pen, once per call of vecx_emu */
++
++static void pen_move (void)
++{
++   pen_x += ((long) alg_jch0 - 128) * 2;
++   pen_y -= ((long) alg_jch1 - 128) * 2;
++   if (pen_x < 500) pen_x = 500;
++   if (pen_y < 500) pen_y = 500;
++   if (pen_x > ALG_MAX_X - 501) pen_x = ALG_MAX_X - 501;
++   if (pen_y > ALG_MAX_Y - 501) pen_y = ALG_MAX_Y - 501;
++}
++
++/* a small cross where the pen is, brighter while it touches the screen */
++
++static void pen_draw (void)
++{
++   unsigned char color = alg_pen_touch ? 127 : 70;
++
++   alg_addline (pen_x - 500, pen_y, pen_x + 500, pen_y, color);
++   alg_addline (pen_x, pen_y - 500, pen_x, pen_y + 500, color);
+ }
+ 
+ /* perform a single cycle worth of analog emulation */
+@@ -1180,6 +1293,9 @@
+    unsigned c, icycles;
+    int ret = 0;
+ 
++   if (pen_on)
++      pen_move ();
++
+    while (cycles > 0)
+    {
+       icycles = e6809_sstep (via_ifr & 0x80, 0);
+@@ -1200,17 +1316,27 @@
+          via_sstep0 ();
+          alg_sstep ();
+          via_sstep1 ();
++         if (imager_freq > 0.0)
++            imager_sstep ();
++         if (pen_on)
++            pen_sstep ();
+       }
+ 
+       cycles -= (long) icycles;
+ 
+       fcycles -= (long) icycles;
+ 
+-      if (fcycles < 0)
++      if (IMAGER_ON ? imager_turned : fcycles < 0)
+       {
+          vector_t *tmp;
+ 
+-         fcycles += FCYCLES_INIT;
++         imager_turned = 0;
++         if (IMAGER_ON)
++            fcycles = FCYCLES_INIT;
++         else
++            fcycles += FCYCLES_INIT;
++         if (pen_on)
++            pen_draw ();
+          osint_render ();
+          ret = 1;
+ 
+--- a/vecx.h
++++ b/vecx.h
+@@ -30,6 +30,7 @@
+ extern unsigned alg_jch1;
+ extern unsigned alg_jch2;
+ extern unsigned alg_jch3;
++extern unsigned alg_pen_touch;
+ 
+ extern long vector_draw_cnt;
+ extern long vector_erse_cnt;
+--- a/vecx_psg.c
++++ b/vecx_psg.c
+@@ -207,6 +207,11 @@
+     return psg.rlatch;
+ }
+ 
++// Get the Enable Register
++uint8_t vecx_psg_get_enable(void) {
++    return psg.reg[7];
++}
++
+ // Set the latched Control Register
+ void vecx_psg_set_reg(uint8_t r) {
+     psg.rlatch = r;
+--- a/vecx_psg.h
++++ b/vecx_psg.h
+@@ -57,6 +57,7 @@
+ void vecx_psg_wr(uint8_t data);
+ void vecx_psg_io_wr(uint8_t);
+ uint8_t vecx_psg_get_reg(void);
++uint8_t vecx_psg_get_enable(void);
+ void vecx_psg_set_reg(uint8_t);
+ size_t vecx_psg_exec(void);
+ 
