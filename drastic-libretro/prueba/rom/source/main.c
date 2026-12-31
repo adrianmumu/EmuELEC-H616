@@ -18,7 +18,7 @@ int main(void)
         {{1,-1,-1},{1,1,-1},{1,1,1},{1,-1,1}}, {{-1,-1,-1},{-1,-1,1},{-1,1,1},{-1,1,-1}} };
     static const char *names[] = { "A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L", "X", "Y" };
     int angle = 0, frame = 0;
-    u8 save[4];
+    u8 save[4], back[4] = { 0 };
     unsigned seen = 0;
 
     videoSetMode(MODE_0_3D);
@@ -47,10 +47,11 @@ int main(void)
             save[2]++;
             cardEepromSectorErase(0);
             cardWriteEeprom(0, save, 4, 3);
+            cardReadEeprom(0, back, 4, 3);
         }
         printf("\x1b[0;0HDraStic core test\nframe %d\n\nheld:", frame++);
         for (int i = 0; i < 12; i++) printf(" %s", held >> i & 1 ? names[i] : "-");
-        printf("            \n\nseen: %04x\nsaved: %d\n", seen, save[2]);
+        printf("            \n\nseen: %04x\nsaved: %d\nread back: %02x%02x%02x\n", seen, save[2], back[0], back[1], back[2]);
         if (held & KEY_TOUCH) { touchRead(&t); printf("pen: %3d %3d  ", t.px, t.py); }
 
         glLoadIdentity();

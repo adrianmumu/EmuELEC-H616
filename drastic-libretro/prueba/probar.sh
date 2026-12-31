@@ -32,12 +32,13 @@ for x in b[:0x15e]:
 b[0x15e:0x160] = c.to_bytes(2, 'little')
 open(sys.argv[2], 'wb').write(b)
 FIN
-correr chip1 0 "$T/chip.nds" 230 "$O/chip1" 190:p 200:3:4
-ls -l "$D/backup"; for f in "$D"/backup/*; do head -c 4 "$f" | xxd; done
-correr chip2 0 "$T/chip.nds" 200 "$O/chip2" 190:p
-# DraStic's own savestates, from its menu: save at 200, load at 600
-E=(200:14:5 220:5:4 230:5:4 240:5:4 250:5:4 260:5:4 270:p 280:8:4 400:p 600:14:5 620:5:4 630:5:4 640:5:4 650:5:4 660:p 670:8:4 740:p)
-correr estado 0 "$rom" 800 "$O/estado" "${E[@]}"; ls -l "$D/savestates"; [ -n "$(ls "$D/savestates")" ] || mal "no savestate"
+copias() { ls -l "$D/backup"; for f in "$D"/backup/*; do head -c 4 "$f" | xxd; done; }
+correr chip1 0 "$T/chip.nds" 400 "$O/chip1" 100:3:4 390:p; copias
+correr chip2 0 "$T/chip.nds" 206 "$O/chip2" 190:p 200:3:4; copias
+correr chip3 0 "$T/chip.nds" 200 "$O/chip3" 190:p
+# DraStic's own savestates, from its menu: save at 200, load at 500 of a new run
+correr estado1 0 "$rom" 400 "$O/estado1" 200:14:5 220:5:4 230:5:4 240:5:4 250:5:4 260:5:4 270:p 280:8:4 390:p; ls -l "$D/savestates"; [ -n "$(ls "$D/savestates")" ] || mal "no savestate"
+correr estado2 0 "$rom" 700 "$O/estado2" 490:p 500:14:5 520:5:4 530:5:4 540:5:4 550:5:4 560:p 570:8:4 690:p
 python3 -c "import sys,zipfile; zipfile.ZipFile(sys.argv[2],'w',8).write(sys.argv[1],'prueba.nds')" "$rom" "$T/enzip.zip"
 7z a -bd "$T/en7z.7z" "$rom" > /dev/null
 correr zip 0 "$T/enzip.zip" 200 "$O/zip" 190:p
