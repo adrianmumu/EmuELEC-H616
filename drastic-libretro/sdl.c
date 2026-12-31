@@ -135,6 +135,13 @@ API int SDL_UpdateTexture(Texture *t, const Rect *r, const void *px, int pitch)
     return 0;
 }
 
+/* 32-bit screens: DraStic's own 16-bit mode loses a bit of red */
+#define TO565(p) (((p) >> 8 & 0xf800) | ((p) >> 5 & 0x7e0) | ((p) >> 3 & 0x1f))
+static void copy_row(uint16_t *restrict o, const uint32_t *restrict in, int n)
+{
+    for (int x = 0; x < n; x++) o[x] = TO565(in[x]);
+}
+
 static void out_size(int *w, int *h)
 {
     *w = log_w ? log_w : win_w; *h = log_h ? log_h : win_h;
@@ -163,8 +170,9 @@ API int SDL_RenderCopy(void *r, Texture *t, const Rect *s, const Rect *d)
     for (int y = d->y < 0 ? -d->y : 0; y < d->h && d->y + y < H; y++) {
         uint16_t *o = S->fb[back] + (d->y + y) * W;
         const uint8_t *in = t->px + (s->y + y * s->h / d->h) * t->w * t->bpp;
-        if (t->bpp == 2 && s->w == d->w && d->x >= 0 && d->x + d->w <= W) {
-            memcpy(o + d->x, in + s->x * 2, d->w * 2);
+        if (!t->blend && s->w == d->w && d->x >= 0 && d->x + d->w <= W) {   /* the game screens and the menu */
+            if (t->bpp == 2) memcpy(o + d->x, in + s->x * 2, d->w * 2);
+            else copy_row(o + d->x, (const uint32_t *)in + s->x, d->w);
             continue;
         }
         for (int x = d->x < 0 ? -d->x : 0; x < d->w && d->x + x < W; x++) {
@@ -172,7 +180,7 @@ API int SDL_RenderCopy(void *r, Texture *t, const Rect *s, const Rect *d)
             if (t->bpp == 2) o[d->x + x] = ((const uint16_t *)in)[sx];
             else {
                 uint32_t p = ((const uint32_t *)in)[sx];
-                if (!t->blend || p >> 31) o[d->x + x] = (p >> 8 & 0xf800) | (p >> 5 & 0x7e0) | (p >> 3 & 0x1f);
+                if (!t->blend || p >> 31) o[d->x + x] = TO565(p);
             }
         }
     }
@@ -244,11 +252,17 @@ API int SDL_NumJoysticks(void) { return 1; }
 API void *SDL_JoystickOpen(int i) { (void)i; return &dummy; }
 API const char *SDL_JoystickName(void *j) { (void)j; return "RetroPad"; }
 API int SDL_JoystickEventState(int s) { (void)s; return 1; }
+/* Quit is ignored inside DraStic's menu, so alternate it with B, which leaves the menu. */
+static unsigned quit_buttons(void)
+{
+    static const unsigned step[4] = { 1u << BTN_QUIT, 0, 1u << 0, 0 };
+    return step[now_ms() / 40 % 4];
+}
 API int SDL_PollEvent(Event *e)
 {
     static unsigned sent;
     static int sent_axis[2];
-    unsigned now = quitting() ? 1u << BTN_QUIT : atomic_load(&S->buttons), diff = now ^ sent;
+    unsigned now = quitting() ? quit_buttons() : atomic_load(&S->buttons), diff = now ^ sent;
     if (!e) return diff != 0;
     memset(e, 0, sizeof *e);
     if (diff) {

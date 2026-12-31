@@ -14,10 +14,8 @@
 struct shared {
     atomic_uint attached;   /* the stand-in is loaded */
     atomic_uint quit;       /* the core asks for a clean exit */
-    atomic_uint runs;       /* retro_run calls */
     atomic_ullong last_run; /* ms, CLOCK_MONOTONIC */
     atomic_uint presents;
-    atomic_uint layout;
     atomic_uint buttons;    /* bit n = RETRO_DEVICE_ID_JOYPAD n */
     atomic_int axis[2];     /* right stick */
     atomic_uint rate;

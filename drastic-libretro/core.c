@@ -153,7 +153,7 @@ static int start_child(const char *dir, const char *rom)
     const char *old = getenv("LD_LIBRARY_PATH");
     char **envp;
     int n = 0, k = 0, fd, logfd;
-    char *argv[] = { exe, "--color-depth=16", (char *)rom, NULL };
+    char *argv[] = { exe, (char *)rom, NULL };
     sigset_t none;
     pid_t parent = getpid();
 
@@ -331,7 +331,6 @@ API void retro_run(void)
     for (int a = 0; a < 2; a++)
         atomic_store(&S->axis[a], state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, a));
     atomic_store(&S->last_run, now_ms());
-    atomic_fetch_add(&S->runs, 1);
 
     /* a frame that is about to arrive: wait a little so 59.83 against 60 Hz does not judder */
     for (int i = 0; i < 8 && !(atomic_load(&S->mid) & FB_NEW); i++) usleep(500);

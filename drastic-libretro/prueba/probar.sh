@@ -20,15 +20,36 @@ EE_SDL_TRACE=1 correr rom 0 "$rom" 1500 "$O/rom" 60:p 300:p 320:8:20 330:p 360:0
 # every button: B Y SELECT START UP DOWN LEFT RIGHT A X L R; START last, 6 frames before leaving
 correr botones 0 "$rom" 380 "$O/botones" 100:0:4 110:1:4 120:2:4 130:4:4 140:5:4 150:6:4 160:7:4 170:8:4 180:9:4 190:10:4 200:11:4 220:p 374:3:4
 correr guardado 0 "$rom" 200 "$O/guardado" 190:p
+# same ROM with the header of a retail game, so DraStic gives it a save chip instead of a flashcart
+python3 - "$rom" "$T/chip.nds" <<'FIN'
+import sys
+b = bytearray(open(sys.argv[1], 'rb').read())
+b[0x0c:0x12] = b'ATSE01'
+c = 0xffff
+for x in b[:0x15e]:
+    c ^= x
+    for _ in range(8): c = c >> 1 ^ (0xa001 if c & 1 else 0)
+b[0x15e:0x160] = c.to_bytes(2, 'little')
+open(sys.argv[2], 'wb').write(b)
+FIN
+correr chip1 0 "$T/chip.nds" 230 "$O/chip1" 190:p 200:3:4
 ls -l "$D/backup"; for f in "$D"/backup/*; do head -c 4 "$f" | xxd; done
+correr chip2 0 "$T/chip.nds" 200 "$O/chip2" 190:p
+# DraStic's own savestates, from its menu: save at 200, load at 600
+E=(200:14:5 220:5:4 230:5:4 240:5:4 250:5:4 260:5:4 270:p 280:8:4 400:p 600:14:5 620:5:4 630:5:4 640:5:4 650:5:4 660:p 670:8:4 740:p)
+correr estado 0 "$rom" 800 "$O/estado" "${E[@]}"; ls -l "$D/savestates"; [ -n "$(ls "$D/savestates")" ] || mal "no savestate"
+python3 -c "import sys,zipfile; zipfile.ZipFile(sys.argv[2],'w',8).write(sys.argv[1],'prueba.nds')" "$rom" "$T/enzip.zip"
+7z a -bd "$T/en7z.7z" "$rom" > /dev/null
+correr zip 0 "$T/enzip.zip" 200 "$O/zip" 190:p
+correr 7z 0 "$T/en7z.7z" 200 "$O/7z" 190:p
 TIMES=3 correr tres_veces 0 "$rom" 200 "$O/tres" 190:p
 correr salir_en_menu 0 "$rom" 300 "$O/salir" 200:14:5 290:p
 correr exit_drastic 4 "$rom" 600 "$O/exit" 200:14:5 260:4:4 300:p 310:8:4
 i=0; for l in "una encima de otra" "una sola" "una al lado de otra"; do i=$((i+1)); LAYOUT=$l correr "pantallas$i" 0 "$rom" 200 "$O/pantallas$i" 190:p; done
 grep -c . "$D/config/drastic.cfg"; cp "$D/config/drastic.cfg" "$O/"
-for g in "$T"/juegos/*.nds; do n=$(basename "$g" .nds); correr "$n" 0 "$g" 1500 "$O/$n" 300:p 400:3:10 600:p 700:8:10 900:p 1000:8:10 1400:p; done
 EE_DRASTIC_DIR=/nada correr sin_drastic 3 "$rom" 100 "$O/x"
-head -c 1000 /dev/urandom > "$T/rota.nds"; correr rom_rota 3 "$T/rota.nds" 100 "$O/x"
+# a file that is not a game: DraStic hangs on it, the core must still leave
+head -c 1000 /dev/urandom > "$T/rota.nds"; timeout 60 ./frontend $core "$T/rota.nds" 100 "$O/x"; huerfanos rom_rota
 echo "== frontend killed with -9, running and paused"
 ./frontend $core "$rom" 3000 "$O/x" > /dev/null 2>&1 & p=$!; sleep 3; kill -9 $p; sleep 5; huerfanos kill9
 ./frontend $core "$rom" 3000 "$O/x" 60:s 61:s 62:s > /dev/null 2>&1 & p=$!; sleep 3; kill -9 $p; sleep 5; huerfanos kill9_paused

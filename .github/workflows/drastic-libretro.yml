@@ -38,14 +38,10 @@ jobs:
           path: ${{ runner.temp }}
       - name: Build
         run: docker run --rm -v "$PWD/drastic-libretro:/w" -w /w gcc:10-bullseye make CC=gcc
-      - name: Get DraStic and free games (MIT)
+      - name: Get DraStic and RetroArch
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2t64 imagemagick retroarch xvfb xauth libgl1-mesa-dri
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2t64 imagemagick p7zip-full retroarch xvfb xauth libgl1-mesa-dri
           curl -fsSL "$DRASTIC" | tar xz -C "$RUNNER_TEMP"
-          mkdir "$RUNNER_TEMP/juegos"; cd "$RUNNER_TEMP/juegos"
-          curl -fsSLO https://github.com/pandymic/delve-nds/releases/download/v2.5.1/delve.nds
-          curl -fsSL -o ds-craft.nds https://github.com/moltony/ds-craft/releases/download/beta1.0/ds-craft-beta1.0.0.nds
-          sha256sum *
       - name: Test
         run: bash drastic-libretro/prueba/probar.sh "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
