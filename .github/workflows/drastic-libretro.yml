@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+# Builds the DraStic wrapper core and runs the real DraStic with free ROMs on an
+# ARM runner. DraStic itself is downloaded for the test and never published.
+name: drastic-libretro
+on:
+  push:
+    branches: [wifi-sv6160]
+    paths: ['drastic-libretro/**', '.github/workflows/drastic-libretro.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      DRASTIC: https://raw.githubusercontent.com/shantigilbert/binaries-1/master/drastic.tar.gz
+      DELVE: https://github.com/pandymic/delve-nds/releases/download/v2.5.1/delve.nds
+      DELVE_SHA256: 4957cf1c4094c66fbf898c1da2fe15a016a7ce2fa84840545340c185ba386815
+      BLOCKSDS: v1.16.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test ROM
+        run: |
+          cd drastic-libretro/prueba/rom
+          curl -fsSLO "https://raw.githubusercontent.com/blocksds/sdk/$BLOCKSDS/templates/rom_arm9_only/Makefile"
+          docker run --rm -v "$PWD:/w" -w /w "skylyrac/blocksds:slim-$BLOCKSDS" sh -c '
+            icon=$(find -L /opt -name icon.gif | head -1)
+            make NAME=prueba GAME_ICON="$icon" GFXDIRS= BINDIRS= AUDIODIRS='
+          ls -l prueba.nds
+      - name: Build
+        run: docker run --rm -v "$PWD/drastic-libretro:/w" -w /w debian:11 sh -c 'apt-get update -q && apt-get install -yq --no-install-recommends gcc libc6-dev binutils make >/dev/null && make'
+      - name: Get DraStic and the free game
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2t64 imagemagick
+          curl -fsSL "$DRASTIC" | tar xz -C "$RUNNER_TEMP"
+          curl -fsSL -o "$RUNNER_TEMP/delve.nds" "$DELVE"
+          echo "$DELVE_SHA256  $RUNNER_TEMP/delve.nds" | sha256sum -c
+      - name: Test
+        run: bash drastic-libretro/prueba/probar.sh "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drastic-libretro
+          path: |
+            drastic-libretro/drastic_libretro.so
+            drastic-libretro/libSDL2-2.0.so.0
+            drastic-libretro/salida/
+          retention-days: 14
