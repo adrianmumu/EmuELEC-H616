@@ -17,7 +17,13 @@ jobs:
       - run: |
           cd drastic-libretro/prueba/rom
           docker run --rm -v "$PWD:/prueba" -w /prueba devkitpro/devkitarm:20200528 sh -c '
-            cp $(find -L /opt/devkitpro/examples/nds -path "*templates/arm9/Makefile") . && make TARGET=prueba'
+            set -e
+            cp -rL $(find -L /opt/devkitpro/examples/nds -path "*templates/combined" -type d) /tmp/prueba
+            cd /tmp/prueba; rm -f arm9/source/*; cp /prueba/source/main.c arm9/source/; cp /prueba/chip.h arm7/source/
+            f=$(grep -l "int main" arm7/source/*.c)
+            sed -i -e "/^#include <nds.h>/a #include \"chip.h\"" -e "/while *( *!exitflag *)/s/{/{ chip();/" "$f"
+            grep -n "chip" "$f"
+            make; cp prueba.nds /prueba/'
           ls -l prueba.nds
       - uses: actions/upload-artifact@v4
         with:

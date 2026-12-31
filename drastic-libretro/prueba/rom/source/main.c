@@ -18,7 +18,7 @@ int main(void)
         {{1,-1,-1},{1,1,-1},{1,1,1},{1,-1,1}}, {{-1,-1,-1},{-1,-1,1},{-1,1,1},{-1,1,-1}} };
     static const char *names[] = { "A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L", "X", "Y" };
     int angle = 0, frame = 0;
-    u8 save[4], back[4] = { 0 };
+    int saved = 0;
     unsigned seen = 0;
 
     videoSetMode(MODE_0_3D);
@@ -32,9 +32,8 @@ int main(void)
     glLoadIdentity();
     gluPerspective(60, 256.0 / 192.0, 0.1, 40);
     glMatrixMode(GL_MODELVIEW);
-    sysSetCardOwner(BUS_OWNER_ARM9);
-    cardReadEeprom(0, save, 4, 3);
-    if (save[0] != 'O' || save[1] != 'K') { save[0] = 'O'; save[1] = 'K'; save[2] = 0; save[3] = 0; }
+    sysSetCardOwner(BUS_OWNER_ARM7);
+    fifoSendValue32(FIFO_USER_01, 0x100);   // only read
     soundEnable();
     soundPlayPSG(DutyCycle_50, 440, 100, 64);
 
@@ -43,15 +42,11 @@ int main(void)
         scanKeys();
         unsigned held = keysHeld();
         seen |= held;
-        if (keysDown() & KEY_START) {
-            save[2]++;
-            cardEepromSectorErase(0);
-            cardWriteEeprom(0, save, 4, 3);
-            cardReadEeprom(0, back, 4, 3);
-        }
+        if (fifoCheckValue32(FIFO_USER_01)) saved = fifoGetValue32(FIFO_USER_01);
+        if (keysDown() & KEY_START) fifoSendValue32(FIFO_USER_01, saved + 1);
         printf("\x1b[0;0HDraStic core test\nframe %d\n\nheld:", frame++);
         for (int i = 0; i < 12; i++) printf(" %s", held >> i & 1 ? names[i] : "-");
-        printf("            \n\nseen: %04x\nsaved: %d\nread back: %02x%02x%02x\n", seen, save[2], back[0], back[1], back[2]);
+        printf("            \n\nseen: %04x\nsaved: %d\n", seen, saved);
         if (held & KEY_TOUCH) { touchRead(&t); printf("pen: %3d %3d  ", t.px, t.py); }
 
         glLoadIdentity();

@@ -34,7 +34,7 @@ open(sys.argv[2], 'wb').write(b)
 FIN
 copias() { ls -l "$D/backup"; for f in "$D"/backup/*; do head -c 4 "$f" | xxd; done; }
 correr chip1 0 "$T/chip.nds" 400 "$O/chip1" 100:3:4 390:p; copias
-correr chip2 0 "$T/chip.nds" 206 "$O/chip2" 190:p 200:3:4; copias
+correr chip2 0 "$T/chip.nds" 206 "$O/chip2" 190:p 200:3:4; copias   # saved an instant before leaving
 correr chip3 0 "$T/chip.nds" 200 "$O/chip3" 190:p
 # DraStic's own savestates, from its menu: save at 200, load at 500 of a new run
 correr estado1 0 "$rom" 400 "$O/estado1" 200:14:5 220:5:4 230:5:4 240:5:4 250:5:4 260:5:4 270:p 280:8:4 390:p; ls -l "$D/savestates"; [ -n "$(ls "$D/savestates")" ] || mal "no savestate"
