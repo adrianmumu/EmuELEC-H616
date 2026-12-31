@@ -9,32 +9,43 @@ on:
 permissions:
   contents: read
 jobs:
+  rom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd drastic-libretro/prueba/rom
+          docker run --rm -v "$PWD:/prueba" -w /prueba devkitpro/devkitarm:20200528 sh -c '
+            cp $(find -L /opt/devkitpro/examples/nds -path "*templates/arm9/Makefile") . && make TARGET=prueba'
+          ls -l prueba.nds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prueba-nds
+          path: drastic-libretro/prueba/rom/prueba.nds
+          retention-days: 14
   core:
+    needs: rom
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
       DRASTIC: https://raw.githubusercontent.com/shantigilbert/binaries-1/master/drastic.tar.gz
-      DELVE: https://github.com/pandymic/delve-nds/releases/download/v2.5.1/delve.nds
-      DELVE_SHA256: 4957cf1c4094c66fbf898c1da2fe15a016a7ce2fa84840545340c185ba386815
-      BLOCKSDS: v1.16.0
     steps:
       - uses: actions/checkout@v4
-      - name: Test ROM
-        run: |
-          cd drastic-libretro/prueba/rom
-          curl -fsSLO "https://raw.githubusercontent.com/blocksds/sdk/$BLOCKSDS/templates/rom_arm9_only/Makefile"
-          docker run --rm -v "$PWD:/w" -w /w "skylyrac/blocksds:slim-$BLOCKSDS" sh -c '
-            icon=$(find -L /opt -name icon.gif | head -1)
-            make NAME=prueba GAME_ICON="$icon" GFXDIRS= BINDIRS= AUDIODIRS='
-          ls -l prueba.nds
+      - uses: actions/download-artifact@v4
+        with:
+          name: prueba-nds
+          path: ${{ runner.temp }}
       - name: Build
         run: docker run --rm -v "$PWD/drastic-libretro:/w" -w /w gcc:10-bullseye make CC=gcc
-      - name: Get DraStic and the free game
+      - name: Get DraStic and free games (MIT)
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2t64 imagemagick
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2t64 imagemagick retroarch xvfb xauth libgl1-mesa-dri
           curl -fsSL "$DRASTIC" | tar xz -C "$RUNNER_TEMP"
-          curl -fsSL -o "$RUNNER_TEMP/delve.nds" "$DELVE"
-          echo "$DELVE_SHA256  $RUNNER_TEMP/delve.nds" | sha256sum -c
+          mkdir "$RUNNER_TEMP/juegos"; cd "$RUNNER_TEMP/juegos"
+          curl -fsSLO https://github.com/pandymic/delve-nds/releases/download/v2.5.1/delve.nds
+          curl -fsSL -o ds-craft.nds https://github.com/moltony/ds-craft/releases/download/beta1.0/ds-craft-beta1.0.0.nds
+          sha256sum *
       - name: Test
         run: bash drastic-libretro/prueba/probar.sh "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
@@ -44,5 +55,6 @@ jobs:
           path: |
             drastic-libretro/drastic_libretro.so
             drastic-libretro/libSDL2-2.0.so.0
+            drastic-libretro/drastic_libretro.info
             drastic-libretro/salida/
           retention-days: 14

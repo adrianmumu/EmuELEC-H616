@@ -2,6 +2,7 @@
  * Stand-in for libSDL2 with only what DraStic calls: pictures, sound and pad go
  * through memory shared with drastic_libretro.so instead of a window. */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -37,6 +38,7 @@ static pid_t parent;
 static int trace, win_w = DISPLAY_W, win_h = DISPLAY_H, log_w, log_h;
 static unsigned back = 1;          /* the core starts with buffer 0, `mid` is 2 */
 static uint32_t draw_color;
+static char dummy;
 static AudioSpec spec;
 static atomic_int audio_on;
 
@@ -161,6 +163,10 @@ API int SDL_RenderCopy(void *r, Texture *t, const Rect *s, const Rect *d)
     for (int y = d->y < 0 ? -d->y : 0; y < d->h && d->y + y < H; y++) {
         uint16_t *o = S->fb[back] + (d->y + y) * W;
         const uint8_t *in = t->px + (s->y + y * s->h / d->h) * t->w * t->bpp;
+        if (t->bpp == 2 && s->w == d->w && d->x >= 0 && d->x + d->w <= W) {
+            memcpy(o + d->x, in + s->x * 2, d->w * 2);
+            continue;
+        }
         for (int x = d->x < 0 ? -d->x : 0; x < d->w && d->x + x < W; x++) {
             int sx = s->x + x * s->w / d->w;
             if (t->bpp == 2) o[d->x + x] = ((const uint16_t *)in)[sx];
@@ -179,7 +185,12 @@ API void SDL_RenderPresent(void *r)
     out_size(&w, &h);
     S->w[back] = w; S->h[back] = h;
     back = atomic_exchange(&S->mid, back | FB_NEW) & 3;
-    atomic_fetch_add(&S->presents, 1);
+    if (atomic_fetch_add(&S->presents, 1) == 600 && !trace) {   /* it prints a line per frame forever */
+        int null = open("/dev/null", O_WRONLY);
+        dup2(null, 1);
+        dup2(null, 2);
+        close(null);
+    }
     /* RetroArch paused or in its menu: hold the game too */
     while (!quitting() && now_ms() - atomic_load(&S->last_run) > 250) usleep(4000);
 }
@@ -199,6 +210,11 @@ static void *audio(void *u)
     if (!buf) return NULL;
     for (;;) {
         unsigned head = atomic_load(&S->head);
+        if (quitting()) {   /* nobody listens, but DraStic waits for room in its buffer */
+            spec.cb(spec.user, (uint8_t *)buf, spec.size);
+            usleep(2000);
+            continue;
+        }
         if (!atomic_load(&audio_on) || head - atomic_load(&S->tail) > 1024) { usleep(2000); continue; }
         memset(buf, 0, spec.size);
         spec.cb(spec.user, (uint8_t *)buf, spec.size);
@@ -225,7 +241,7 @@ API void SDL_PauseAudio(int p) { tr("PauseAudio %d\n", p); atomic_store(&audio_o
 /* ---- pad ---- */
 
 API int SDL_NumJoysticks(void) { return 1; }
-API void *SDL_JoystickOpen(int i) { (void)i; return &draw_color; }
+API void *SDL_JoystickOpen(int i) { (void)i; return &dummy; }
 API const char *SDL_JoystickName(void *j) { (void)j; return "RetroPad"; }
 API int SDL_JoystickEventState(int s) { (void)s; return 1; }
 API int SDL_PollEvent(Event *e)

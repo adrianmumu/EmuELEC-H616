@@ -62,14 +62,15 @@ static const struct line pad[] = {
     B("UI_PAGE_UP", BTN(L)), B("UI_PAGE_DOWN", BTN(R)), B("UI_SWITCH", BTN(SELECT)),
 };
 static const struct line defaults[] = {
-    { "frameskip_type", 2 }, { "frameskip_value", 3 }, { "enable_sound", 1 },
-    { "threaded_3d", 1 }, { "hires_3d", 0 }, { "screen_orientation", 1 }, { "rtc_system_time", 1 },
+    { "screen_orientation", 1 }, { "frameskip_type", 2 }, { "frameskip_value", 3 },
+    { "enable_sound", 1 }, { "show_frame_counter", 0 }, { "threaded_3d", 1 }, { "hires_3d", 0 },
 };
 #define COUNT(a) (sizeof(a) / sizeof *(a))
 
-/* Rewrites only the controls_b lines; with add, also appends the defaults that
- * are missing. Written aside and renamed so a power cut cannot truncate it. */
-static void write_config(const char *path, int add)
+/* Rewrites only the controls_b lines, and the orientation if the core option
+ * sets one (not -1). With add, also appends the defaults that are missing.
+ * Written aside and renamed so a power cut cannot truncate it. */
+static void write_config(const char *path, int add, int orientation)
 {
     char tmp[PATH_MAX + 8], text[512], key[128];
     char seen[COUNT(defaults)] = { 0 };
@@ -89,6 +90,11 @@ static void write_config(const char *path, int add)
                     continue;
                 }
             }
+            if (orientation >= 0 && !strcmp(key, "screen_orientation")) {
+                fprintf(out, "%s = %d\n", key, orientation);
+                seen[0] = 1;
+                continue;
+            }
             for (size_t i = 0; i < COUNT(defaults); i++)
                 if (!strcmp(key, defaults[i].key)) seen[i] = 1;
         }
@@ -97,12 +103,22 @@ static void write_config(const char *path, int add)
     }
     if (add) {
         for (size_t i = 0; i < COUNT(defaults); i++)
-            if (!seen[i]) fprintf(out, "%s = %d\n", defaults[i].key, defaults[i].value);
+            if (!seen[i]) fprintf(out, "%s = %d\n", defaults[i].key, !i && orientation >= 0 ? orientation : defaults[i].value);
         for (size_t i = 0; i < COUNT(pad); i++) fprintf(out, "%s = %d\n", pad[i].key, pad[i].value);
     }
     ok = !ferror(out) && (!in || !ferror(in));
     if (in) fclose(in);
     if (fclose(out) || !ok || rename(tmp, path)) fprintf(stderr, "[drastic] cannot write %s\n", path);
+}
+
+static const char *const layouts[] = { "una encima de otra", "una al lado de otra", "una sola" };
+
+static int option_orientation(void)
+{
+    struct retro_variable v = { "drastic_pantallas", NULL };
+    if (env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &v) && v.value)
+        for (size_t i = 0; i < COUNT(layouts); i++) if (!strcmp(v.value, layouts[i])) return i;
+    return -1;
 }
 
 /* ---- the DraStic process ---- */
@@ -137,7 +153,7 @@ static int start_child(const char *dir, const char *rom)
     const char *old = getenv("LD_LIBRARY_PATH");
     char **envp;
     int n = 0, k = 0, fd, logfd;
-    char *argv[] = { exe, (char *)rom, NULL };
+    char *argv[] = { exe, "--color-depth=16", (char *)rom, NULL };
     sigset_t none;
     pid_t parent = getpid();
 
@@ -188,8 +204,13 @@ static int start_child(const char *dir, const char *rom)
 
 API void retro_set_environment(retro_environment_t cb)
 {
+    static const struct retro_variable options[] = {
+        { "drastic_pantallas", "Pantallas (al volver a abrir el juego); "
+          "como en el menu de DraStic|una al lado de otra|una encima de otra|una sola" },
+        { NULL, NULL } };
     bool no = false;
     env_cb = cb;
+    cb(RETRO_ENVIRONMENT_SET_VARIABLES, (void *)options);
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no);
 }
 API void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
@@ -237,7 +258,9 @@ API bool retro_load_game(const struct retro_game_info *g)
 {
     enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_RGB565;
     const char *dir = getenv("EE_DRASTIC_DIR");
-    char rom[PATH_MAX], cfg[PATH_MAX];
+    char rom[PATH_MAX], cfg[PATH_MAX], *dot;
+    const char *name;
+    int orientation;
 
     if (!g || !g->path || !realpath(g->path, rom)) return false;
     if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
@@ -247,19 +270,24 @@ API bool retro_load_game(const struct retro_game_info *g)
     snprintf(cfg, sizeof cfg, "%s/config", dir);
     mkdir(cfg, 0755);
     snprintf(cfg, sizeof cfg, "%s/config/drastic.cfg", dir);
-    write_config(cfg, 1);
+    orientation = option_orientation();
+    write_config(cfg, 1, orientation);
+    name = strrchr(rom, '/') + 1;   /* "save for this game" keeps its own copy of the pad */
+    dot = strrchr(name, '.');
+    snprintf(cfg, sizeof cfg, "%s/config/%.*s.cfg", dir, dot ? (int)(dot - name) : (int)strlen(name), name);
+    write_config(cfg, 0, orientation);
 
     front = 0; audio_due = 0;
     out_w = 512; out_h = 192; rate = DEFAULT_RATE;
     if (!start_child(dir, rom)) {
-        message("DraStic is not installed");
+        message("Falta DraStic: vuelve a instalarlo");
         stop_child();
         return false;
     }
     /* a missing library or a bad game shows up here instead of as a black screen */
     for (int i = 0; i < 500 && child_alive() && !atomic_load(&S->presents); i++) usleep(10000);
     if (!child_alive()) {
-        message("DraStic did not start, see ee-lib/drastic.log");
+        message("DraStic no pudo abrir el juego (ver ee-lib/drastic.log)");
         stop_child();
         return false;
     }

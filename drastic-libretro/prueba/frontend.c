@@ -90,7 +90,8 @@ int main(int argc, char **argv)
     struct retro_system_av_info av;
     void *so = dlopen(argv[1], RTLD_NOW);
     unsigned total = atoi(argv[3]);
-    double t0, t, worst = 0;
+    double t0, t, worst;
+    int times = getenv("TIMES") ? atoi(getenv("TIMES")) : 1;
 
     setvbuf(stdout, NULL, _IOLBF, 0);
     argc_ = argc; argv_ = argv;
@@ -106,6 +107,8 @@ int main(int argc, char **argv)
     set_input_poll(poll); set_input_state(state);
     init();
     game.path = argv[2];
+again:
+    worst = 0; fresh = changed = lit = late = 0; samples = 0; energy = 0;
     t = now();
     if (!load_game(&game)) { printf("load_game: false after %.2f s\n", now() - t); deinit(); return 3; }
     printf("load_game: true after %.2f s\n", now() - t);
@@ -133,6 +136,7 @@ int main(int argc, char **argv)
     t = now();
     unload_game();
     printf("unload: %.2f s\n", now() - t);
+    if (--times > 0) goto again;
     deinit();
     return down ? 4 : 0;
 }
