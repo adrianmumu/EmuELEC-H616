@@ -32,6 +32,12 @@ static void logcb(int level, const char *f, ...) {
 	va_end(a);
 }
 
+/* the two options that matter here, with EmuELEC's values */
+static bool option(struct var *o) {
+	o->value = !strcmp(o->key, "scummvm_video_hw_acceleration") ? "disabled" : !strcmp(o->key, "scummvm_mapper_x") ? "RETROK_ESCAPE" : NULL;
+	return o->value != NULL;
+}
+
 static bool env(unsigned cmd, void *d) {
 	switch (cmd & 0xffff) {
 	case 9: *(const char **)d = sysdir; return true;
