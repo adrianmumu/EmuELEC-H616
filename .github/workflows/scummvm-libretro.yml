@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds ScummVM as a RetroArch core from the same commit as EmuELEC's
+# standalone ScummVM (scummvmsa), plus scummvm/emuelec.py. Does not build EmuELEC.
+name: scummvm-libretro
+on:
+  push:
+    branches: [wifi-sv6160]
+    paths: ['scummvm/**', '.github/workflows/scummvm-libretro.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-22.04-arm
+    container: ubuntu:22.04  # no extra libraries, so the core carries its own
+    timeout-minutes: 120
+    env:
+      SCUMMVM: 0d62e946497ec9fc432750734e94a7333db0963c
+      SHA256: 475c50fc5af385db6a0f42db9b051abb871f2c3c6d36822f036803facd5b75a3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: apt-get update -q && apt-get install -yq --no-install-recommends gcc g++ make git curl ca-certificates python3 unzip libmpeg2-4-dev
+      - uses: actions/checkout@v4
+      - name: Source
+        run: |
+          curl -fsSL -o scummvm.tar.gz "https://github.com/scummvm/scummvm/archive/$SCUMMVM.tar.gz"
+          echo "$SHA256  scummvm.tar.gz" | sha256sum -c
+          mkdir src && tar xzf scummvm.tar.gz -C src --strip-components=1
+          python3 scummvm/emuelec.py src
+      - name: Build
+        run: |
+          cd src/backends/platform/libretro
+          LIBS=-lmpeg2 make -j4 platform=rpi3_64 USE_MPEG2=1 USE_GIF=0 2>&1 | grep -vE '^Compiling'
+          strip scummvm_libretro.so
+          ls -l scummvm_libretro.so
+          readelf -d scummvm_libretro.so | grep NEEDED
+          objdump -T scummvm_libretro.so | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]*' | sort -Vu | tail -n 40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scummvm-libretro
+          path: src/backends/platform/libretro/scummvm_libretro.so
+          retention-days: 14
+      - name: Test with a freeware game (Beneath a Steel Sky)
+        run: |
+          gcc -O1 -Wno-unused-result -o probe scummvm/probe.c -ldl
+          mkdir -p games/sky sys save /usr/local/share/scummvm
+          cp src/dists/engine-data/*.dat /usr/local/share/scummvm/
+          curl -fsSL -o bass.zip https://downloads.scummvm.org/frs/extras/Beneath%20a%20Steel%20Sky/bass-cd-1.2.zip
+          unzip -qj bass.zip -d games/sky
+          echo sky > "games/game.scummvm"
+          ./probe ./src/backends/platform/libretro/scummvm_libretro.so games/game.scummvm sys save 30 shot.bmp
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-picture
+          path: shot.bmp
+          if-no-files-found: ignore
+          retention-days: 14
