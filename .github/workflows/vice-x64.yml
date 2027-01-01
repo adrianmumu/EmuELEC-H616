@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds only the Commodore 64 core (vice-libretro, x64) at EmuELEC's commit,
+# plus c64/tape_autorun.py. Does not build EmuELEC.
+name: vice-x64
+on:
+  push:
+    branches: [wifi-sv6160]
+    paths: ['c64/**', '.github/workflows/vice-x64.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 25
+    env:
+      VICE: e9f8ac034ddef3025f0567768f7af8219f7cfdb8
+      SHA256: 83c68b33ba42d2cf885705f8b703112ed5c35593bac0618f062f704957ab6c9f
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc g++ make
+      - name: Build
+        run: |
+          curl -fsSL -o vice.tar.gz "https://github.com/libretro/vice-libretro/archive/$VICE.tar.gz"
+          echo "$SHA256  vice.tar.gz" | sha256sum -c
+          mkdir src && tar xzf vice.tar.gz -C src --strip-components=1
+          python3 c64/tape_autorun.py src
+          cd src
+          make -j4 EMUTYPE=x64 CC="gcc -mcpu=cortex-a53" CXX="g++ -mcpu=cortex-a53"
+          strip vice_x64_libretro.so
+          readelf -d vice_x64_libretro.so | grep NEEDED
+          objdump -T vice_x64_libretro.so | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]*' | sort -Vu
+          python3 -c "import ctypes; c = ctypes.CDLL('./vice_x64_libretro.so'); assert c.retro_api_version() == 1; print('loads')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vice-x64
+          path: src/vice_x64_libretro.so
+          retention-days: 14
