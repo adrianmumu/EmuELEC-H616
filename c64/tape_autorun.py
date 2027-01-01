@@ -60,4 +60,18 @@ put("         request_restart = false;\n         emu_reset(0);\n",
     "         request_restart = false;\n         tape_autorun_step = 0;\n         emu_reset(0);\n")
 # a power cut leaves the last tape in TEMP, and then every zip starts that one
 put("         path_mkdir(retro_temp_directory);\n         if (", "         if (path_is_directory(retro_temp_directory))\n            remove_recurse(retro_temp_directory);\n         path_mkdir(retro_temp_directory);\n         if (")
+# Lemmings: the alphabet puts the "(Fun Levels)" tape before the "(Game - Long)" one
+put("               /* Flip memory image first if last */\n", """               /* The tape with the game goes first */
+               for (int l = 1; l < zip_m3u_list.num; l++)
+                  if (strstr(zip_m3u_list.list[l], "(Game"))
+                  {
+                     char first[RETRO_PATH_MAX];
+                     strlcpy(first, zip_m3u_list.list[0], sizeof(first));
+                     strlcpy(zip_m3u_list.list[0], zip_m3u_list.list[l], sizeof(zip_m3u_list.list[0]));
+                     strlcpy(zip_m3u_list.list[l], first, sizeof(zip_m3u_list.list[l]));
+                     break;
+                  }
+
+               /* Flip memory image first if last */
+""")
 open(f, "w", encoding="utf-8", newline="").write(t.replace("\n", nl))
