@@ -31,7 +31,7 @@ jobs:
       - name: Build
         run: |
           cd src/backends/platform/libretro
-          LIBS=-lmpeg2 make -j4 platform=rpi3_64 USE_MPEG2=1 USE_GIF=0 2>&1 | grep -vE '^Compiling'
+          LIBS=-lmpeg2 make -j4 platform=rpi3_64 USE_MPEG2=1 > build.log 2>&1 || { grep -nE 'error|Error|undefined' build.log; tail -n 30 build.log; exit 1; }
           strip scummvm_libretro.so
           ls -l scummvm_libretro.so
           readelf -d scummvm_libretro.so | grep NEEDED
