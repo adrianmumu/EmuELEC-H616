@@ -74,4 +74,6 @@ put("               /* Flip memory image first if last */\n", """               
 
                /* Flip memory image first if last */
 """)
+# the speed was whatever the stack held: 0 is as fast as it can
+put("   ff_override.fastforward    = enabled;\n", "   ff_override.ratio          = 0;\n   ff_override.notification   = false;\n   ff_override.fastforward    = enabled;\n")
 open(f, "w", encoding="utf-8", newline="").write(t.replace("\n", nl))
