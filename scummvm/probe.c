@@ -38,7 +38,8 @@ static bool env(unsigned cmd, void *d) {
 	case 31: *(const char **)d = savedir; return true;
 	case 10: fmt = *(int *)d; return true;
 	case 27: *(void (**)(int, const char *, ...))d = logcb; return true;
-	case 15: ((struct var *)d)->value = NULL; return false;
+	case 47: *(int *)d = 3; return true; /* video and audio on, as RetroArch answers */
+	case 15:((struct var *)d)->value = NULL; return false;
 	}
 	return false;
 }
